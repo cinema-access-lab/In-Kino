@@ -5,14 +5,14 @@ def appVersion = rootProject.file('../VERSION').text.trim()
 def (major, minor, patch) = appVersion.tokenize('.').collect { it as int }
 
 android {
-    namespace 'org.cinemaaccesslab.inkino'
-    compileSdk 36
+    namespace = 'org.cinemaaccesslab.inkino'
+    compileSdk = 36
     defaultConfig {
-        applicationId 'org.cinemaaccesslab.inkino'
-        minSdk 26
-        targetSdk 35
-        versionCode major * 10000 + minor * 100 + patch
-        versionName appVersion
+        applicationId = 'org.cinemaaccesslab.inkino'
+        minSdk = 26
+        targetSdk = 35
+        versionCode = major * 10000 + minor * 100 + patch
+        versionName = appVersion
     }
     // Release builds are signed only when the release workflow provides the key. Local release
     // builds stay unsigned, and debug builds use the usual debug key.
@@ -20,17 +20,17 @@ android {
     if (keystore) {
         signingConfigs {
             release {
-                storeFile file(keystore)
-                storePassword System.getenv('INKINO_KEYSTORE_PASSWORD')
-                keyAlias System.getenv('INKINO_KEY_ALIAS')
-                keyPassword System.getenv('INKINO_KEY_PASSWORD')
+                storeFile = file(keystore)
+                storePassword = System.getenv('INKINO_KEYSTORE_PASSWORD')
+                keyAlias = System.getenv('INKINO_KEY_ALIAS')
+                keyPassword = System.getenv('INKINO_KEY_PASSWORD')
             }
         }
-        buildTypes.release.signingConfig signingConfigs.release
+        buildTypes.release.signingConfig = signingConfigs.release
     }
     compileOptions {
-        sourceCompatibility JavaVersion.VERSION_17
-        targetCompatibility JavaVersion.VERSION_17
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
     }
 }
 // No runtime dependencies: the app uses platform APIs only. JUnit is used for tests.
