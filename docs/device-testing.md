@@ -58,8 +58,15 @@ need a real phone. Record the device model, Android version, and headphones for 
 3. Switching audio description off silences it at once while subtitles continue. Switching
    it on again resumes at the right place. TalkBack reads the toggle as a switch.
 4. Check behaviour under the device's battery optimization settings.
-5. Known limitation: if Android destroys the Activity or kills the process, the session does
-   not resume.
+5. Turn on Developer options > Don't keep activities. Start a film, wait for the lock, then
+   press Home. AD continues. Reopen the player from the notification and from the recent
+   apps: it shows the running session, with the same AD switch and timing, and doesn't
+   restart listening. Turn the option off again afterwards.
+6. Change the system font size or dark theme while a film plays. The player screen is
+   recreated, but AD and subtitles carry on.
+7. Swipe the app away from the recent apps during a film. The microphone, AD, and
+   notification stop.
+8. Known limitation: if Android kills the process, the session does not resume.
 
 ## Catalogue and offline library
 

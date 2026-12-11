@@ -4,33 +4,24 @@ package org.cinemaaccesslab.inkino;
 import android.Manifest;
 import android.app.Activity;
 import android.content.BroadcastReceiver;
+import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.ServiceConnection;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.media.AudioAttributes;
-import android.media.AudioDeviceCallback;
-import android.media.AudioDeviceInfo;
-import android.media.AudioFormat;
 import android.media.AudioManager;
-import android.media.AudioRecord;
-import android.media.MediaPlayer;
-import android.media.MediaRecorder;
-import android.media.PlaybackParams;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
+import android.os.IBinder;
 import android.os.Looper;
-import android.os.SystemClock;
-import android.os.VibrationEffect;
-import android.os.Vibrator;
-import android.util.Log;
 import android.util.TypedValue;
 import android.view.GestureDetector;
 import android.view.Gravity;
@@ -47,26 +38,22 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import org.cinemaaccesslab.inkino.core.*;
-import org.cinemaaccesslab.inkino.subtitles.SubtitleTimeline;
 import org.cinemaaccesslab.inkino.ui.CinemaUi;
 import org.cinemaaccesslab.inkino.ui.ShiftControl;
 import org.cinemaaccesslab.inkino.ui.SubtitleControlBar;
 
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.InputStreamReader;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Manual player: live mic -> spectral landmarks -> two-confirmation clock -> optional
- * headphones-only mono AD playback. Local media playback uses only Android platform APIs (no
- * commercial SDK). IMPORTANT: Experimental. Not safe for audience-facing accessibility delivery.
+ * The player screen. It shows a {@link PlaybackSession} that runs in {@link
+ * SessionForegroundService}: status, film position, audio description, and subtitles. If Android
+ * destroys this screen, the session keeps running, and the screen finds it again when it is
+ * reopened. Closing the screen ends the session. Experimental: not safe for audience-facing
+ * accessibility delivery.
  */
 public final class MainActivity extends Activity {
     // What the player is opened with: files of a downloaded package (app-private paths from the
@@ -80,9 +67,6 @@ public final class MainActivity extends Activity {
     static final String EXTRA_SDH_URI = "manual_sdh";
 
     private static final int EXPORT_LOG = 1, MIC_PERMISSION = 2;
-    private static final int AUDIO_SR = 44100,
-            WINDOW_SECONDS = 8,
-            INPUT_SAMPLES = AUDIO_SR * WINDOW_SECONDS;
     private static final int WHITE = CinemaUi.TEXT,
             BLACK = CinemaUi.BACKGROUND,
             SUBTEXT = CinemaUi.MUTED;
@@ -90,54 +74,26 @@ public final class MainActivity extends Activity {
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService background = Executors.newSingleThreadExecutor();
-    private final AtomicBoolean analysisBusy = new AtomicBoolean(false);
-    private volatile boolean listening = false;
-    private volatile int sessionGeneration = 0;
-    private volatile FingerprintReference reference;
-    private LandmarkMatcher matcher;
-    private SyncClock clock;
-    private final Object clockGuard = new Object();
-    private AudioRing ring;
-    private AudioRecord recorder;
-    private Thread captureThread;
-    private MediaPlayer adPlayer;
-    private boolean adPrepared, adPrimed, adSeeking, adTestActive;
-    private float appliedPlaybackRate = 1.0f;
-    private long adLargeDivergenceSinceMs = 0;
-    // Never unmute until Android reports the *actual* output as approved headphones.
-    private boolean actualOutputVerified = false;
-    private long routeVerificationStartedMs = 0;
-    private static final long ROUTE_TIMEOUT_MS = 2400;
-    private long adSeekingSinceMs;
-    private final Runnable stopAdTestRunnable =
-            () -> stopAdTest("AD test finished after 10 seconds");
-    private String lastAdStatus = "";
-    private Uri adUri;
-    private volatile SubtitleTimeline subtitleTimeline;
+    private SessionForegroundService service;
+    private PlaybackSession session;
+    private boolean bound;
+    private boolean foreground = true;
+
     private TextView subtitleView, fullscreenSubtitleView;
     private TextView headingView;
-    private static final String TAG = "InKinoPlayer";
-    private SyncClock.State lastSyncState = null;
     private ScrollView manualScroll;
     private FrameLayout fullscreenSubtitleLayer;
     private boolean subtitleFullscreen = false;
     private int previousOrientationRequest = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED;
     private int previousDisplayOrientation = Configuration.ORIENTATION_PORTRAIT;
     private int previousUiVisibility = 0;
-    private LinearLayout subtitleSection;
-    private ShiftControl subtitleShift;
+    private LinearLayout subtitleSection, subtitleShiftSlot, adShiftSlot;
+    private ShiftControl subtitleShift, adShift;
     private SubtitleControlBar subtitleControls;
     private TextView timingHelpView;
-    private boolean adEnabled = true;
-    private View adShiftView;
-    // Shifts in milliseconds; positive means earlier. Settings holds the lasting default, the
-    // player adds a temporary shift for this screening on top.
-    private int settingsAdShiftMs,
-            settingsSubtitleShiftMs,
-            sessionAdShiftMs,
-            sessionSubtitleShiftMs;
     private int subtitleSizeSp = 32;
     private String lastCueDisplayed = null;
+    private boolean wasListening = false;
     private LinearLayout diagnosticsPanel;
     private Button diagnosticsToggle;
     private TextView statusView,
@@ -150,13 +106,8 @@ public final class MainActivity extends Activity {
     private EditText testPositionInput;
     private Button testAdButton;
     private Button adToggle;
-    private String lastStatus = "", latestDetails = "No match yet";
-    private final StringBuilder log =
-            new StringBuilder(
-                    "elapsed_s,state,film_s,best_votes,margin_ratio,ad_position_ms,details\n");
-    private long sessionStartNanos;
-    private volatile boolean foreground = true;
-    private int observedLockGeneration = 0;
+    private String shownStatus = "";
+
     private final BroadcastReceiver stopReceiver =
             new BroadcastReceiver() {
                 @Override
@@ -167,16 +118,32 @@ public final class MainActivity extends Activity {
                 }
             };
 
-    private final AudioDeviceCallback devicesCallback =
-            new AudioDeviceCallback() {
+    private final PlaybackSession.Host host =
+            new PlaybackSession.Host() {
                 @Override
-                public void onAudioDevicesAdded(AudioDeviceInfo[] devices) {
-                    handler.post(MainActivity.this::verifyHeadphones);
+                public void onReadyToListen() {
+                    // Opening the player means watching now: start listening.
+                    if (foreground) startListeningWithPermission();
                 }
 
                 @Override
-                public void onAudioDevicesRemoved(AudioDeviceInfo[] devices) {
-                    handler.post(MainActivity.this::verifyHeadphones);
+                public void onMessage(String message) {
+                    toast(message);
+                }
+            };
+
+    private final ServiceConnection connection =
+            new ServiceConnection() {
+                @Override
+                public void onServiceConnected(ComponentName name, IBinder binder) {
+                    service = ((SessionForegroundService.LocalBinder) binder).service();
+                    connectSession();
+                }
+
+                @Override
+                public void onServiceDisconnected(ComponentName name) {
+                    session = null;
+                    service = null;
                 }
             };
 
@@ -196,9 +163,56 @@ public final class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33)
             registerReceiver(stopReceiver, stopFilter, Context.RECEIVER_NOT_EXPORTED);
         else registerReceiver(stopReceiver, stopFilter);
-        AudioManager manager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        manager.registerAudioDeviceCallback(devicesCallback, handler);
+        bound =
+                bindService(
+                        new Intent(this, SessionForegroundService.class),
+                        connection,
+                        BIND_AUTO_CREATE);
         handler.post(ticker);
+    }
+
+    /**
+     * Finds the session for this screen: the running one when Android recreated the screen or the
+     * notification opened it, or a new one for the film in the intent.
+     */
+    private void connectSession() {
+        String key = PlaybackSession.keyFor(getIntent());
+        if (key != null) {
+            session = service.openSession(key);
+            if (!session.isLoaded()) session.load(getIntent());
+        } else session = service.session();
+        if (session == null) {
+            setStatus(getString(R.string.player_no_film), CinemaUi.Tone.WARNING);
+            return;
+        }
+        session.attach(host);
+        String title = session.title();
+        if (title != null && !title.isEmpty()) headingView.setText(title);
+        showTrackSections(session.hasAd(), session.hasSubtitles());
+        showAdEnabled(session.isAdEnabled());
+        adShift =
+                new ShiftControl(
+                        this,
+                        getString(R.string.audio_description),
+                        session.settingsAdShiftMs(),
+                        session.sessionAdShiftMs(),
+                        total -> session.setSessionAdShiftMs(total - session.settingsAdShiftMs()));
+        adShiftSlot.addView(adShift.view());
+        subtitleShift =
+                new ShiftControl(
+                        this,
+                        getString(R.string.subtitles),
+                        session.settingsSubtitleShiftMs(),
+                        session.sessionSubtitleShiftMs(),
+                        total -> {
+                            session.setSessionSubtitleShiftMs(
+                                    total - session.settingsSubtitleShiftMs());
+                            lastCueDisplayed = null;
+                            subtitleControls.setValues(total, subtitleSizeSp);
+                        });
+        subtitleShiftSlot.addView(subtitleShift.view());
+        subtitleControls.setValues(subtitleShift.totalMs(), subtitleSizeSp);
+        render();
     }
 
     private int dp(int value) {
@@ -206,24 +220,8 @@ public final class MainActivity extends Activity {
     }
 
     private void setStatus(String message, CinemaUi.Tone tone) {
+        shownStatus = message;
         CinemaUi.setStatus(statusView, message, tone);
-    }
-
-    private void vibrateOnLock() {
-        if (!CinemaPreferences.get(this).getBoolean(CinemaPreferences.VIBRATE_ON_LOCK, true))
-            return;
-        Vibrator vibrator = (Vibrator) getSystemService(VIBRATOR_SERVICE);
-        if (vibrator == null || !vibrator.hasVibrator()) return;
-        try {
-            if (Build.VERSION.SDK_INT >= 29)
-                vibrator.vibrate(
-                        VibrationEffect.createPredefined(VibrationEffect.EFFECT_HEAVY_CLICK));
-            else
-                vibrator.vibrate(
-                        VibrationEffect.createOneShot(60, VibrationEffect.DEFAULT_AMPLITUDE));
-        } catch (RuntimeException e) {
-            Log.w(TAG, "Lock vibration unavailable", e);
-        }
     }
 
     private TextView text(String s, int sp, int color, boolean bold) {
@@ -259,15 +257,11 @@ public final class MainActivity extends Activity {
         statusParams.gravity = Gravity.CENTER_HORIZONTAL;
         statusParams.topMargin = dp(8);
         root.addView(statusView, statusParams);
-        timeView = text(formatTime(Double.NaN), 40, WHITE, true);
+        timeView = text(PlaybackSession.formatTime(Double.NaN), 40, WHITE, true);
         timeView.setTypeface(Typeface.MONOSPACE);
         timeView.setGravity(Gravity.CENTER_HORIZONTAL);
         timeView.setPadding(0, dp(12), 0, dp(12));
         root.addView(timeView);
-
-        settingsAdShiftMs = CinemaPreferences.get(this).getInt(CinemaPreferences.AD_SHIFT_MS, 0);
-        settingsSubtitleShiftMs =
-                CinemaPreferences.get(this).getInt(CinemaPreferences.SUBTITLE_SHIFT_MS, 0);
 
         // Audio description: an on/off switch, where it plays, and its timing.
         adToggle = button(getString(R.string.ad_toggle_on), true);
@@ -281,10 +275,15 @@ public final class MainActivity extends Activity {
                         // TalkBack reads it as a switch: "Audio description, on".
                         info.setClassName(Switch.class.getName());
                         info.setCheckable(true);
-                        info.setChecked(adEnabled);
+                        info.setChecked(session == null || session.isAdEnabled());
                     }
                 });
-        adToggle.setOnClickListener(v -> setAdEnabled(!adEnabled));
+        adToggle.setOnClickListener(
+                v -> {
+                    if (session == null) return;
+                    session.setAdEnabled(!session.isAdEnabled());
+                    showAdEnabled(session.isAdEnabled());
+                });
         adToggle.setVisibility(View.GONE);
         root.addView(adToggle);
         routingView = text("", 18, WHITE, false);
@@ -292,21 +291,11 @@ public final class MainActivity extends Activity {
         routingView.setPadding(0, 0, 0, dp(8));
         routingView.setVisibility(View.GONE);
         root.addView(routingView);
-        adShiftView =
-                new ShiftControl(
-                                this,
-                                getString(R.string.audio_description),
-                                settingsAdShiftMs,
-                                0,
-                                total -> {
-                                    sessionAdShiftMs = total - settingsAdShiftMs;
-                                    // Small shifts are below the automatic correction's limits, so
-                                    // the AD seeks to its new position once.
-                                    adPrimed = false;
-                                })
-                        .view();
-        adShiftView.setVisibility(View.GONE);
-        root.addView(adShiftView, CinemaUi.listItem(this));
+        // The timing controls are added once the session is known, with its shifts.
+        adShiftSlot = new LinearLayout(this);
+        adShiftSlot.setOrientation(LinearLayout.VERTICAL);
+        adShiftSlot.setVisibility(View.GONE);
+        root.addView(adShiftSlot, CinemaUi.listItem(this));
 
         // Subtitles: the box, a way into fullscreen, and their timing.
         subtitleSection = new LinearLayout(this);
@@ -327,19 +316,9 @@ public final class MainActivity extends Activity {
         Button fullscreen = button(getString(R.string.fullscreen_button), false);
         fullscreen.setOnClickListener(v -> enterSubtitleFullscreen());
         subtitleSection.addView(fullscreen);
-        subtitleShift =
-                new ShiftControl(
-                        this,
-                        getString(R.string.subtitles),
-                        settingsSubtitleShiftMs,
-                        0,
-                        total -> {
-                            sessionSubtitleShiftMs = total - settingsSubtitleShiftMs;
-                            lastCueDisplayed = null;
-                            if (subtitleControls != null)
-                                subtitleControls.setValues(total, subtitleSizeSp);
-                        });
-        subtitleSection.addView(subtitleShift.view(), CinemaUi.listItem(this));
+        subtitleShiftSlot = new LinearLayout(this);
+        subtitleShiftSlot.setOrientation(LinearLayout.VERTICAL);
+        subtitleSection.addView(subtitleShiftSlot, CinemaUi.listItem(this));
         root.addView(subtitleSection);
         updateSubtitleAccessibilityDescription("");
         timingHelpView = CinemaUi.caption(this, getString(R.string.timing_player_help));
@@ -388,15 +367,16 @@ public final class MainActivity extends Activity {
         testAdButton = button("Test AD audio (10 seconds)", false);
         testAdButton.setOnClickListener(
                 v -> {
-                    if (adTestActive) stopAdTest("AD test stopped");
-                    else startAdTest();
+                    if (session == null) return;
+                    if (session.isAdTestActive()) session.stopAdTest("AD test stopped");
+                    else session.startAdTest(testPositionInput.getText().toString());
                 });
         diagnosticsPanel.addView(testAdButton);
         // The AD test stops listening; this starts it again without reopening the film.
         Button listen = button("Start or stop listening", false);
         listen.setOnClickListener(
                 v -> {
-                    if (listening) stopListening();
+                    if (session != null && session.isListening()) session.stopListening();
                     else startListeningWithPermission();
                 });
         diagnosticsPanel.addView(listen);
@@ -411,7 +391,7 @@ public final class MainActivity extends Activity {
         footnote.setPadding(0, dp(20), 0, 0);
         root.addView(footnote);
         // Dedicated immersive subtitle surface, separate from the manual controls.
-        // Android's configChanges setting prevents a rotation from tearing down the session.
+        // Android's configChanges setting prevents a rotation from tearing down the screen.
         FrameLayout content = new FrameLayout(this);
         content.setBackgroundColor(BLACK);
         content.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
@@ -429,7 +409,7 @@ public final class MainActivity extends Activity {
                         new SubtitleControlBar.Listener() {
                             @Override
                             public void onShift(int deltaMs) {
-                                subtitleShift.step(deltaMs);
+                                if (subtitleShift != null) subtitleShift.step(deltaMs);
                                 subtitleControls.show();
                             }
 
@@ -439,7 +419,7 @@ public final class MainActivity extends Activity {
                                 subtitleControls.show();
                             }
                         });
-        subtitleControls.setValues(subtitleShift.totalMs(), subtitleSizeSp);
+        subtitleControls.setValues(0, subtitleSizeSp);
         attachFullscreenGesture(fullscreenSubtitleView, subtitleControls::toggle);
         fullscreenSubtitleView.setContentDescription(getString(R.string.fullscreen_description));
         fullscreenSubtitleView.setAccessibilityDelegate(
@@ -469,26 +449,20 @@ public final class MainActivity extends Activity {
         content.addView(fullscreenSubtitleLayer, new FrameLayout.LayoutParams(-1, -1));
         setContentView(content);
         CinemaUi.edgeToEdge(this, scroll);
-        verifyHeadphones();
-        loadTracks(getIntent());
     }
 
     /** Shows the sections for the tracks this film has: AD, subtitles, or both. */
     private void showTrackSections(boolean hasAd, boolean hasSubtitles) {
         adToggle.setVisibility(hasAd ? View.VISIBLE : View.GONE);
         routingView.setVisibility(hasAd ? View.VISIBLE : View.GONE);
-        adShiftView.setVisibility(hasAd ? View.VISIBLE : View.GONE);
+        adShiftSlot.setVisibility(hasAd ? View.VISIBLE : View.GONE);
         subtitleSection.setVisibility(hasSubtitles ? View.VISIBLE : View.GONE);
         timingHelpView.setVisibility(hasAd || hasSubtitles ? View.VISIBLE : View.GONE);
     }
 
-    /** Switches the audio description on or off. Synchronization and subtitles carry on. */
-    private void setAdEnabled(boolean enabled) {
-        adEnabled = enabled;
+    private void showAdEnabled(boolean enabled) {
         adToggle.setText(enabled ? R.string.ad_toggle_on : R.string.ad_toggle_off);
         CinemaUi.setPrimary(adToggle, enabled);
-        if (enabled) adPrimed = false; // Seek to the current film position before playing.
-        else pauseAd();
     }
 
     /** Changes the fullscreen text size and keeps it as the new default, like the setting. */
@@ -499,48 +473,8 @@ public final class MainActivity extends Activity {
                 .edit()
                 .putInt(CinemaPreferences.SUBTITLE_SIZE, subtitleSizeSp)
                 .apply();
-        subtitleControls.setValues(subtitleShift.totalMs(), subtitleSizeSp);
-    }
-
-    private void loadTracks(Intent intent) {
-        if (intent == null) return;
-        if (intent.hasExtra(EXTRA_FINGERPRINT_URI)) {
-            String fp = intent.getStringExtra(EXTRA_FINGERPRINT_URI);
-            String ad = intent.getStringExtra(EXTRA_AD_URI);
-            String sdh = intent.getStringExtra(EXTRA_SDH_URI);
-            showTrackSections(ad != null, sdh != null);
-            loadFingerprint(Uri.parse(fp));
-            if (sdh != null) loadSubtitles(Uri.parse(sdh));
-            if (ad != null) loadAd(Uri.parse(ad));
-            return;
-        }
-        if (!intent.hasExtra(EXTRA_FINGERPRINT_PATH)) {
-            setStatus(getString(R.string.player_no_film), CinemaUi.Tone.WARNING);
-            return;
-        }
-        showTrackSections(intent.hasExtra(EXTRA_AD_PATH), intent.hasExtra(EXTRA_SDH_PATH));
-        // Only app-private paths provided by our own non-exported Activity are accepted.
-        try {
-            String base =
-                    new java.io.File(getFilesDir(), "packages").getCanonicalPath()
-                            + java.io.File.separator;
-            String title = intent.getStringExtra(EXTRA_TITLE);
-            if (title != null && !title.isEmpty()) headingView.setText(title);
-            for (String key :
-                    new String[] {EXTRA_FINGERPRINT_PATH, EXTRA_SDH_PATH, EXTRA_AD_PATH}) {
-                String path = intent.getStringExtra(key);
-                if (path == null) continue;
-                java.io.File f = new java.io.File(path);
-                if (!f.getCanonicalPath().startsWith(base) || !f.isFile())
-                    throw new IOException("Invalid package file");
-                Uri uri = Uri.fromFile(f);
-                if (key.equals(EXTRA_FINGERPRINT_PATH)) loadFingerprint(uri);
-                else if (key.equals(EXTRA_SDH_PATH)) loadSubtitles(uri);
-                else loadAd(uri);
-            }
-        } catch (Exception e) {
-            setStatus(getString(R.string.package_error, e.getMessage()), CinemaUi.Tone.ERROR);
-        }
+        subtitleControls.setValues(
+                subtitleShift == null ? 0 : subtitleShift.totalMs(), subtitleSizeSp);
     }
 
     /**
@@ -651,69 +585,30 @@ public final class MainActivity extends Activity {
                 Math.min(18, subtitleSizeSp), subtitleSizeSp, 2, TypedValue.COMPLEX_UNIT_SP);
     }
 
-    private double subtitleOffsetSeconds() {
-        return (settingsSubtitleShiftMs + sessionSubtitleShiftMs) / 1000.0;
-    }
-
-    private void renderSubtitles(SyncClock.State state, double film) {
-        if (subtitleView == null) return;
-        String next = "";
-        if (subtitleTimeline != null && PlaybackTimelinePolicy.hasVerifiedOrigin(state)) {
-            if (Double.isFinite(film))
-                next =
-                        subtitleTimeline.textAt(
-                                Math.round((film + subtitleOffsetSeconds()) * 1000.0));
-        } // Before first lock, there is no trustworthy film timeline.
-        if (next.equals(lastCueDisplayed)) return;
-        lastCueDisplayed = next;
-        subtitleView.setText(next);
-        if (fullscreenSubtitleView != null) fullscreenSubtitleView.setText(next);
-        updateSubtitleAccessibilityDescription(next);
+    private void showCue(String cue) {
+        if (cue.equals(lastCueDisplayed)) return;
+        lastCueDisplayed = cue;
+        subtitleView.setText(cue);
+        if (fullscreenSubtitleView != null) fullscreenSubtitleView.setText(cue);
+        updateSubtitleAccessibilityDescription(cue);
     }
 
     private void previewSubtitlesAtTestPosition() {
-        if (subtitleTimeline == null) {
-            toast("Load an SRT or VTT first");
-            return;
-        }
+        if (session == null) return;
         try {
             double at =
                     Double.parseDouble(
                             testPositionInput.getText().toString().trim().replace(',', '.'));
-            String cue =
-                    subtitleTimeline.textAt(Math.round((at + subtitleOffsetSeconds()) * 1000.0));
-            String shown = cue.isEmpty() ? "No SDH cue at that position" : cue;
-            subtitleView.setText(shown);
-            if (fullscreenSubtitleView != null) fullscreenSubtitleView.setText(shown);
-            updateSubtitleAccessibilityDescription(shown);
+            String cue = session.cueAt(at);
+            if (cue == null) {
+                toast("Load an SRT or VTT first");
+                return;
+            }
+            showCue(cue.isEmpty() ? "No SDH cue at that position" : cue);
             lastCueDisplayed = null; // Ensure the next clock update takes authority.
-        } catch (Exception ex) {
+        } catch (NumberFormatException ex) {
             toast("Enter a valid test position in seconds");
         }
-    }
-
-    private void loadSubtitles(Uri uri) {
-        background.execute(
-                () -> {
-                    try (InputStream in = getContentResolver().openInputStream(uri)) {
-                        if (in == null) throw new IOException("Unable to open selected subtitles");
-                        SubtitleTimeline loaded =
-                                SubtitleTimeline.parse(
-                                        new InputStreamReader(in, StandardCharsets.UTF_8));
-                        handler.post(
-                                () -> {
-                                    subtitleTimeline = loaded;
-                                    lastCueDisplayed = null;
-                                });
-                    } catch (Exception e) {
-                        handler.post(
-                                () -> {
-                                    setStatus(
-                                            getString(R.string.sdh_error, e.getMessage()),
-                                            CinemaUi.Tone.ERROR);
-                                });
-                    }
-                });
     }
 
     @Override
@@ -721,8 +616,8 @@ public final class MainActivity extends Activity {
         super.onActivityResult(request, result, intent);
         if (result != RESULT_OK || intent == null || intent.getData() == null) return;
         Uri uri = intent.getData();
-        if (request == EXPORT_LOG) {
-            final String snapshot = log.toString();
+        if (request == EXPORT_LOG && session != null) {
+            final String snapshot = session.logSnapshot();
             background.execute(
                     () -> {
                         try (OutputStream out = getContentResolver().openOutputStream(uri)) {
@@ -736,359 +631,8 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void loadFingerprint(Uri uri) {
-        setStatus(getString(R.string.loading_fingerprint), CinemaUi.Tone.NEUTRAL);
-        background.execute(
-                () -> {
-                    try (InputStream in = getContentResolver().openInputStream(uri)) {
-                        if (in == null) throw new IOException("Cannot read fingerprint");
-                        FingerprintReference loaded = FingerprintReference.read(in);
-                        handler.post(
-                                () -> {
-                                    reference = loaded;
-                                    matcher = new LandmarkMatcher(loaded);
-                                    setStatus(
-                                            getString(R.string.player_ready_film),
-                                            CinemaUi.Tone.NEUTRAL);
-                                    // Opening the player means watching now: start listening.
-                                    if (foreground && !listening) startListeningWithPermission();
-                                });
-                    } catch (Exception e) {
-                        handler.post(
-                                () -> {
-                                    reference = null;
-                                    matcher = null;
-                                    setStatus(
-                                            getString(R.string.fingerprint_error),
-                                            CinemaUi.Tone.ERROR);
-                                    toast(e.getMessage());
-                                });
-                    }
-                });
-    }
-
-    private void loadAd(Uri uri) {
-        closeAd();
-        adUri = uri;
-        showAdStatus("Decoding metadata / preparing AD file…");
-        try {
-            adPlayer = new MediaPlayer();
-            adPlayer.setAudioAttributes(
-                    new AudioAttributes.Builder()
-                            .setUsage(AudioAttributes.USAGE_MEDIA)
-                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                            .build());
-            adPlayer.setDataSource(this, uri);
-            adPlayer.setOnErrorListener(
-                    (mp, what, extra) -> {
-                        handler.post(
-                                () -> {
-                                    closeAd();
-                                    setStatus(
-                                            getString(R.string.ad_decode_failed),
-                                            CinemaUi.Tone.ERROR);
-                                    showAdStatus(
-                                            "Media decoder error (what="
-                                                    + what
-                                                    + ", extra="
-                                                    + extra
-                                                    + ")");
-                                });
-                        return true;
-                    });
-            adPlayer.setOnPreparedListener(
-                    mp -> {
-                        adPrepared = true;
-                        adPrimed = false;
-                        showAdStatus("AD decoded and ready. Run the AD test before synchronizing.");
-                        verifyHeadphones();
-                    });
-            adPlayer.setOnSeekCompleteListener(
-                    mp -> {
-                        if (mp != adPlayer) return;
-                        adSeeking = false;
-                        if (adTestActive) {
-                            if (headsetOutput() == null) {
-                                stopAdTest("Test blocked: no confirmed headphone media output");
-                                return;
-                            }
-                            try {
-                                beginMutedPlayback(mp, true);
-                                handler.removeCallbacks(stopAdTestRunnable);
-                                handler.postDelayed(stopAdTestRunnable, 10000);
-                            } catch (Exception e) {
-                                stopAdTest("Test start failed: " + e.getMessage());
-                            }
-                        } else if (listening
-                                && adPrepared
-                                && headsetOutput() != null
-                                && isConfident()) {
-                            try {
-                                beginMutedPlayback(mp, false);
-                                adPrimed = true;
-                            } catch (Exception e) {
-                                adPrimed = false;
-                                showAdStatus("AD start failed: " + e.getMessage());
-                            }
-                        } else
-                            showAdStatus("AD seek finished; awaiting confirmed lock + headphones");
-                    });
-            adPlayer.setOnCompletionListener(
-                    mp -> {
-                        if (adTestActive) stopAdTest("AD file ended during test");
-                        else {
-                            adPrimed = false;
-                            showAdStatus("AD reached end of audio file");
-                        }
-                    });
-            adPlayer.prepareAsync();
-        } catch (Exception e) {
-            closeAd();
-            setStatus(getString(R.string.ad_error, e.getMessage()), CinemaUi.Tone.ERROR);
-            showAdStatus("AD could not be opened: " + e.getMessage());
-        }
-    }
-
-    private void closeAd() {
-        handler.removeCallbacks(stopAdTestRunnable);
-        adTestActive = false;
-        adSeekingSinceMs = 0;
-        appliedPlaybackRate = 1.0f;
-        if (testAdButton != null) testAdButton.setText("Test AD audio (10 seconds)");
-        adPrepared = false;
-        adPrimed = false;
-        adSeeking = false;
-        actualOutputVerified = false;
-        routeVerificationStartedMs = 0;
-        if (adPlayer != null) {
-            try {
-                adPlayer.reset();
-                adPlayer.release();
-            } catch (IllegalStateException e) {
-                Log.w(TAG, "AD player release failed", e);
-            }
-            adPlayer = null;
-        }
-    }
-
-    private void showAdStatus(String message) {
-        if (message.equals(lastAdStatus)) return;
-        lastAdStatus = message;
-        if (adStatusView != null) adStatusView.setText("AD: " + message);
-    }
-
-    /** User-facing name of an output, for example "Wired headphones". */
-    private String deviceLabel(AudioDeviceInfo device) {
-        if (device == null) return getString(R.string.device_none);
-        switch (device.getType()) {
-            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
-                return getString(R.string.device_bt_media);
-            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
-                return getString(R.string.device_bt_call);
-            case AudioDeviceInfo.TYPE_BLE_HEADSET:
-                return getString(R.string.device_ble);
-            case AudioDeviceInfo.TYPE_HEARING_AID:
-                return getString(R.string.device_hearing_aid);
-            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
-                return getString(R.string.device_wired_headphones);
-            case AudioDeviceInfo.TYPE_WIRED_HEADSET:
-                return getString(R.string.device_wired_headset);
-            case AudioDeviceInfo.TYPE_USB_HEADSET:
-                return getString(R.string.device_usb_headset);
-            case AudioDeviceInfo.TYPE_USB_DEVICE:
-                return getString(R.string.device_usb_device);
-            case AudioDeviceInfo.TYPE_USB_ACCESSORY:
-                return getString(R.string.device_usb_accessory);
-            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
-                return getString(R.string.device_speaker);
-            case AudioDeviceInfo.TYPE_BUILTIN_EARPIECE:
-                return getString(R.string.device_earpiece);
-            default:
-                return getString(R.string.device_other, device.getType());
-        }
-    }
-
-    /** Diagnostic name of an output, with Android's device ID. */
-    private String deviceName(AudioDeviceInfo device) {
-        if (device == null) return "none";
-        String label;
-        switch (device.getType()) {
-            case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
-                label = "Bluetooth media (A2DP)";
-                break;
-            case AudioDeviceInfo.TYPE_BLUETOOTH_SCO:
-                label = "Bluetooth call audio (SCO)";
-                break;
-            case AudioDeviceInfo.TYPE_BLE_HEADSET:
-                label = "Bluetooth LE headset";
-                break;
-            case AudioDeviceInfo.TYPE_HEARING_AID:
-                label = "hearing aid";
-                break;
-            case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
-                label = "wired headphones";
-                break;
-            case AudioDeviceInfo.TYPE_WIRED_HEADSET:
-                label = "wired headset";
-                break;
-            case AudioDeviceInfo.TYPE_USB_HEADSET:
-                label = "USB headset";
-                break;
-            case AudioDeviceInfo.TYPE_USB_DEVICE:
-                label = "USB audio device";
-                break;
-            case AudioDeviceInfo.TYPE_USB_ACCESSORY:
-                label = "USB accessory";
-                break;
-            case AudioDeviceInfo.TYPE_BUILTIN_SPEAKER:
-                label = "Phone speaker";
-                break;
-            case AudioDeviceInfo.TYPE_BUILTIN_EARPIECE:
-                label = "Phone earpiece";
-                break;
-            default:
-                label = "device type " + device.getType();
-                break;
-        }
-        return label + " (#" + device.getId() + ")";
-    }
-
-    private void beginMutedPlayback(MediaPlayer mp, boolean test) {
-        // The operating system's Media Output selector chooses the actual media output.
-        // Explicitly forcing a Bluetooth SCO device is not reliable and can yield silence.
-        mp.setPreferredDevice(null);
-        mp.setVolume(0f, 0f);
-        actualOutputVerified = false;
-        routeVerificationStartedMs = SystemClock.elapsedRealtime();
-        mp.start();
-        showAdStatus(
-                test
-                        ? "AD test started muted. Checking the actual output…"
-                        : "AD started muted. Verifying the headphone route…");
-    }
-
-    private void startAdTest() {
-        if (!adPrepared || adPlayer == null) {
-            showAdStatus(
-                    "No decoded AD file. Choose an M4A or WAV file and wait until it is ready.");
-            return;
-        }
-        AudioDeviceInfo route = headsetOutput();
-        if (route == null) {
-            showAdStatus("Test blocked: connect headphones");
-            return;
-        }
-        if (listening) stopListening();
-        int atMs;
-        try {
-            atMs =
-                    (int)
-                            Math.round(
-                                    Double.parseDouble(
-                                                    testPositionInput
-                                                            .getText()
-                                                            .toString()
-                                                            .trim()
-                                                            .replace(',', '.'))
-                                            * 1000.0);
-        } catch (Exception e) {
-            showAdStatus("Enter a numeric AD test position in seconds");
-            return;
-        }
-        if (atMs < 0 || atMs >= adPlayer.getDuration()) {
-            showAdStatus(
-                    "Test time outside AD duration: "
-                            + formatTime(adPlayer.getDuration() / 1000.0));
-            return;
-        }
-        pauseAd();
-        adTestActive = true;
-        adSeeking = true;
-        adSeekingSinceMs = SystemClock.elapsedRealtime();
-        testAdButton.setText("Stop AD test");
-        showAdStatus("Seeking AD for manual test at " + formatTime(atMs / 1000.0));
-        try {
-            adPlayer.seekTo(atMs, MediaPlayer.SEEK_CLOSEST);
-        } catch (Exception e) {
-            stopAdTest("Manual test seek failed: " + e.getMessage());
-        }
-    }
-
-    private void stopAdTest(String explanation) {
-        handler.removeCallbacks(stopAdTestRunnable);
-        if (adTestActive && adPlayer != null && adPrepared) {
-            try {
-                if (adPlayer.isPlaying()) adPlayer.pause();
-            } catch (IllegalStateException e) {
-                Log.w(TAG, "AD test pause failed", e);
-            }
-        }
-        adTestActive = false;
-        adSeeking = false;
-        adSeekingSinceMs = 0;
-        adPrimed = false;
-        actualOutputVerified = false;
-        routeVerificationStartedMs = 0;
-        if (testAdButton != null) testAdButton.setText("Test AD audio (10 seconds)");
-        showAdStatus(explanation);
-    }
-
-    /** The personal output Android most likely plays media through, or null if there is none. */
-    private AudioDeviceInfo headsetOutput() {
-        AudioManager manager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        AudioDeviceInfo best = null;
-        int bestRank = HeadphoneOutputs.NOT_PERSONAL;
-        for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
-            int rank = HeadphoneOutputs.rank(device.getType());
-            if (rank < bestRank) {
-                best = device;
-                bestRank = rank;
-            }
-        }
-        return best;
-    }
-
-    /** "Sony WH-1000XM4" for Bluetooth and similar devices, "Wired headphones" for wired ones. */
-    private String friendlyName(AudioDeviceInfo device) {
-        CharSequence product = device.getProductName();
-        if (HeadphoneOutputs.hasUsefulName(device.getType())
-                && product != null
-                && !product.toString().trim().isEmpty()
-                && !product.toString().equals(Build.MODEL)) return product.toString().trim();
-        return deviceLabel(device);
-    }
-
-    /** The line under the position: where the AD plays, or a request to connect headphones. */
-    private void showRoute(AudioDeviceInfo device) {
-        String text =
-                device == null
-                        ? getString(R.string.ad_connect_headphones)
-                        : getString(R.string.ad_plays_through, friendlyName(device));
-        if (text.contentEquals(routingView.getText())) return;
-        routingView.setText(text);
-        routingView.setTextColor(device == null ? CinemaUi.WARNING : WHITE);
-        if (routingView.getVisibility() == View.VISIBLE) routingView.announceForAccessibility(text);
-    }
-
-    private void verifyHeadphones() {
-        if (routingView == null) return;
-        AudioDeviceInfo route = headsetOutput();
-        showRoute(route);
-        if (route == null) {
-            if (adTestActive) stopAdTest("AD test stopped: no approved headphones");
-            else if (adPrepared) showAdStatus("Playback blocked: no approved headphone route");
-            pauseAd();
-        }
-    }
-
-    private boolean isConfident() {
-        synchronized (clockGuard) {
-            return clock != null && clock.hasLock();
-        }
-    }
-
     private void startListeningWithPermission() {
-        if (reference == null || matcher == null) {
+        if (session == null || !session.hasFingerprint()) {
             toast(getString(R.string.select_fingerprint_first));
             return;
         }
@@ -1097,535 +641,54 @@ public final class MainActivity extends Activity {
             requestPermissions(new String[] {Manifest.permission.RECORD_AUDIO}, MIC_PERMISSION);
             return;
         }
-        startListening();
+        // Microphone foreground services may only start while this screen is visible.
+        if (foreground) session.startListening();
     }
 
     @Override
     public void onRequestPermissionsResult(int code, String[] permissions, int[] grants) {
         super.onRequestPermissionsResult(code, permissions, grants);
-        if (code == MIC_PERMISSION) {
-            if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED)
-                startListening();
-            else setStatus(getString(R.string.mic_permission_required), CinemaUi.Tone.ERROR);
-        }
+        if (code != MIC_PERMISSION) return;
+        if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
+            if (session != null && foreground) session.startListening();
+        } else setStatus(getString(R.string.mic_permission_required), CinemaUi.Tone.ERROR);
     }
 
-    private void startListening() {
-        if (listening || reference == null || !foreground) return;
-        if (adTestActive) stopAdTest("Manual test stopped: listening started");
-        // Start microphone-capable FGS only while this Activity is visible and permission is
-        // granted.
-        try {
-            Intent service =
-                    new Intent(this, SessionForegroundService.class)
-                            .setAction(SessionForegroundService.ACTION_START);
-            startForegroundService(service);
-        } catch (RuntimeException e) {
-            toast(getString(R.string.session_start_failed, e.getMessage()));
-            return;
+    /** Copies the session's state onto the screen. */
+    private void render() {
+        if (session == null) return;
+        if (!session.statusText().equals(shownStatus))
+            setStatus(session.statusText(), session.statusTone());
+        timeView.setText(session.timeText());
+        String route = session.routeText();
+        if (!route.contentEquals(routingView.getText())) {
+            routingView.setText(route);
+            routingView.setTextColor(session.routeWarning() ? CinemaUi.WARNING : WHITE);
+            if (routingView.getVisibility() == View.VISIBLE && foreground)
+                routingView.announceForAccessibility(route);
         }
-        synchronized (clockGuard) {
-            clock = new SyncClock(reference.durationSeconds);
-        }
-        ring = new AudioRing(AUDIO_SR, 12);
-        adPrimed = false;
-        observedLockGeneration = 0;
-        analysisBusy.set(false);
-        listening = true;
-        int session = ++sessionGeneration;
-        lastStatus = "";
-        sessionStartNanos = SystemClock.elapsedRealtimeNanos();
-        lastSyncState = SyncClock.State.SEARCHING;
-        setStatus(getString(R.string.status_listening), CinemaUi.Tone.ACTIVE);
-        latestDetails = "Waiting for first eight-second sample";
-        AudioRing recordingRing = ring;
-        captureThread = new Thread(() -> captureLoop(session, recordingRing), "cs-mic-capture");
-        captureThread.start();
-        handler.postDelayed(analyzeTick, 1000);
-    }
-
-    private void captureLoop(int session, AudioRing recordingRing) {
-        AudioRecord capture = null;
-        try {
-            int min =
-                    AudioRecord.getMinBufferSize(
-                            AUDIO_SR, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
-            if (min <= 0) throw new IOException(getString(R.string.mic_unsupported));
-            int bytes = Math.max(min * 3, 8192);
-            capture =
-                    new AudioRecord(
-                            MediaRecorder.AudioSource.MIC,
-                            AUDIO_SR,
-                            AudioFormat.CHANNEL_IN_MONO,
-                            AudioFormat.ENCODING_PCM_16BIT,
-                            bytes);
-            if (capture.getState() != AudioRecord.STATE_INITIALIZED)
-                throw new IOException(getString(R.string.mic_init_failed));
-            recorder = capture;
-            AudioManager manager = (AudioManager) getSystemService(AUDIO_SERVICE);
-            for (AudioDeviceInfo device : manager.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
-                if (device.getType() == AudioDeviceInfo.TYPE_BUILTIN_MIC) {
-                    capture.setPreferredDevice(device);
-                    break;
-                }
-            }
-            capture.startRecording();
-            short[] temp = new short[2048];
-            while (listening && session == sessionGeneration) {
-                int n = capture.read(temp, 0, temp.length, AudioRecord.READ_BLOCKING);
-                if (n > 0) recordingRing.put(temp, n, SystemClock.elapsedRealtimeNanos());
-                else if (n < 0) throw new IOException(getString(R.string.mic_read_error, n));
-            }
-        } catch (Exception e) {
-            String message = e.getMessage();
-            handler.post(
-                    () -> {
-                        if (session != sessionGeneration) return;
-                        setStatus(getString(R.string.microphone_error), CinemaUi.Tone.ERROR);
-                        toast(message == null ? getString(R.string.microphone_failed) : message);
-                        stopListening();
-                    });
-        } finally {
-            if (capture != null) {
-                try {
-                    if (capture.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING)
-                        capture.stop();
-                } catch (IllegalStateException e) {
-                    Log.w(TAG, "Microphone stop failed", e);
-                }
-                capture.release();
-            }
-            if (recorder == capture) recorder = null;
-        }
-    }
-
-    private final Runnable analyzeTick =
-            new Runnable() {
-                @Override
-                public void run() {
-                    if (!listening) return;
-                    if (analysisBusy.compareAndSet(false, true)) {
-                        AudioRing.Snapshot s = ring.recent(INPUT_SAMPLES);
-                        if (s == null) analysisBusy.set(false);
-                        else {
-                            final int session = sessionGeneration;
-                            background.execute(
-                                    () -> {
-                                        try {
-                                            LandmarkMatcher.Result r =
-                                                    matcher.match(
-                                                            LandmarkExtractor.extract(
-                                                                    LandmarkExtractor
-                                                                            .downsample44100(
-                                                                                    s.data)));
-                                            double when = s.endElapsedNanos / 1e9;
-                                            synchronized (clockGuard) {
-                                                if (listening
-                                                        && session == sessionGeneration
-                                                        && clock != null
-                                                        && r.matched)
-                                                    clock.observe(
-                                                            r.queryStartSeconds + WINDOW_SECONDS,
-                                                            when);
-                                            }
-                                            handler.post(
-                                                    () -> {
-                                                        if (!listening
-                                                                || session != sessionGeneration)
-                                                            return;
-                                                        latestDetails =
-                                                                String.format(
-                                                                        Locale.US,
-                                                                        "Candidate: %s · votes %d ·"
-                                                                                + " margin %.2f ·"
-                                                                                + " landmarks %d",
-                                                                        r.matched ? "yes" : "no",
-                                                                        r.bestVotes,
-                                                                        r.ratio,
-                                                                        r.queryCount);
-                                                        appendObservation(r);
-                                                    });
-                                        } catch (Exception e) {
-                                            handler.post(
-                                                    () -> {
-                                                        if (session == sessionGeneration)
-                                                            latestDetails =
-                                                                    "Analysis error: "
-                                                                            + e.getMessage();
-                                                    });
-                                        } finally {
-                                            analysisBusy.set(false);
-                                        }
-                                    });
-                        }
-                    }
-                    handler.postDelayed(this, 2000);
-                }
-            };
-
-    private void appendObservation(LandmarkMatcher.Result r) {
-        if (log.length() > 1_000_000) return;
-        double now = SystemClock.elapsedRealtimeNanos() / 1e9;
-        SyncClock.State state;
-        double position;
-        synchronized (clockGuard) {
-            if (clock == null) return;
-            state = clock.state(now);
-            position = clock.estimate(now);
-        }
-        int adMs = (adPrepared && adPlayer != null) ? adPlayer.getCurrentPosition() : -1;
-        log.append(
-                String.format(
-                        Locale.US,
-                        "%.3f,%s,%.3f,%d,%.3f,%d,%s\n",
-                        now - sessionStartNanos / 1e9,
-                        state,
-                        position,
-                        r.bestVotes,
-                        r.ratio,
-                        adMs,
-                        r.reason));
-    }
-
-    private void pauseAd() {
-        if (adPlayer != null && adPrepared) {
-            try {
-                if (adPlayer.isPlaying()) adPlayer.pause();
-            } catch (IllegalStateException e) {
-                Log.w(TAG, "AD pause failed", e);
-            }
-        }
-        adPrimed = false;
-        adLargeDivergenceSinceMs = 0;
-        actualOutputVerified = false;
-        routeVerificationStartedMs = 0;
-        if (adPlayer != null && adPrepared) {
-            try {
-                adPlayer.setVolume(0f, 0f);
-            } catch (IllegalStateException e) {
-                Log.w(TAG, "AD mute failed", e);
-            }
-        }
-        // Preserve the last applied rate; a subsequent seek/start must restore 1x if required.
-    }
-
-    private double offsetSeconds() {
-        return (settingsAdShiftMs + sessionAdShiftMs) / 1000.0;
-    }
-
-    /**
-     * Keep AD on the same gently-corrected clock as SDH, without inferring physical speaker latency
-     * from MediaPlayer.getCurrentPosition().
-     */
-    private void applyClockPlaybackRate(double requestedRate) {
-        if (adPlayer == null
-                || !adPrepared
-                || !adPrimed
-                || adSeeking
-                || adTestActive
-                || !actualOutputVerified) return;
-        final float rate =
-                (float)
-                        Math.max(
-                                1.0 - SyncClock.MAX_SLEW_FRACTION,
-                                Math.min(1.0 + SyncClock.MAX_SLEW_FRACTION, requestedRate));
-        if (Math.abs(rate - appliedPlaybackRate) < 0.0001f) return;
-        try {
-            if (adPlayer.isPlaying()) {
-                adPlayer.setPlaybackParams(new PlaybackParams().setSpeed(rate).setPitch(1.0f));
-                appliedPlaybackRate = rate;
-            }
-        } catch (IllegalStateException | IllegalArgumentException e) {
-            showAdStatus("AD playback-rate control unavailable: " + e.getMessage());
-        }
-    }
-
-    private void updateAd(SyncClock.State state, double filmNow) {
-        if (!adPrepared || adPlayer == null || adTestActive) return;
-        if (!adEnabled) {
-            pauseAd();
-            return;
-        }
-        AudioDeviceInfo headphones = headsetOutput();
-        if (headphones == null) {
-            pauseAd();
-            showAdStatus("Playback blocked: no approved headphones detected");
-            return;
-        }
-        if (!PlaybackTimelinePolicy.hasVerifiedOrigin(state) || !Double.isFinite(filmNow)) {
-            pauseAd();
-            showAdStatus("Waiting for first confirmed film position");
-            return;
-        }
-        // During unverified jumps and long holdover, never chase a speculative match.
-        // An already playing AD track continues on its media clock without disruption.
-        if (state == SyncClock.State.SEEK_CANDIDATE) return;
-        if (PlaybackTimelinePolicy.deferCorrection(state) && adPrimed) return;
-        if (adSeeking) {
-            if (SystemClock.elapsedRealtime() - adSeekingSinceMs > 5000) {
-                adSeeking = false;
-                pauseAd();
-                showAdStatus("AD seek took over 5 seconds; retrying");
-            }
-            return;
-        }
-        // Existing AD must correspond to same film timeline. Positive offset means later in AD
-        // file.
-        int target = (int) Math.round((filmNow + offsetSeconds()) * 1000);
-        int end = adPlayer.getDuration();
-        if (target < 0 || target >= end) {
-            pauseAd();
-            showAdStatus(
-                    "Matched film time is outside AD recording duration ("
-                            + formatTime(end / 1000.0)
-                            + ")");
-            return;
-        }
-        int current = adPlayer.getCurrentPosition();
-        // A normal phase slew must NEVER invoke a sudden AD seek. Recover from a
-        // sustained playback-system failure only after a much larger discrepancy.
-        long nowMs = SystemClock.elapsedRealtime();
-        if (adPrimed && Math.abs(current - target) > 5000) {
-            if (adLargeDivergenceSinceMs == 0) adLargeDivergenceSinceMs = nowMs;
-        } else adLargeDivergenceSinceMs = 0;
-        boolean sustainedDecoderFailure =
-                adLargeDivergenceSinceMs > 0 && nowMs - adLargeDivergenceSinceMs >= 3000;
-        if (!adPrimed || sustainedDecoderFailure) {
-            pauseAd();
-            adSeeking = true;
-            adSeekingSinceMs = SystemClock.elapsedRealtime();
-            showAdStatus("AD seeking to film time " + formatTime(target / 1000.0));
-            try {
-                adPlayer.seekTo(target, MediaPlayer.SEEK_CLOSEST);
-            } catch (Exception e) {
-                adSeeking = false;
-                showAdStatus("AD seek failed: " + e.getMessage());
-            }
-        }
-    }
-
-    private void inspectPlaybackRoute() {
-        if (adPlayer == null || !adPrepared) return;
-        AudioManager manager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        int level = manager.getStreamVolume(AudioManager.STREAM_MUSIC);
-        int max = manager.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        AudioDeviceInfo expected = headsetOutput();
-        AudioDeviceInfo actual = null;
-        boolean playing;
-        try {
-            playing = adPlayer.isPlaying();
-            if (playing && Build.VERSION.SDK_INT >= 28) actual = adPlayer.getRoutedDevice();
-        } catch (Exception e) {
-            return;
-        }
-        if (outputDiagnosticsView != null) {
-            outputDiagnosticsView.setText(
-                    "Media volume "
-                            + level
-                            + "/"
-                            + max
-                            + " · audio mode "
-                            + manager.getMode()
-                            + "\nApproved: "
-                            + deviceName(expected)
-                            + "\nActual output: "
-                            + (playing ? deviceName(actual) : "not playing"));
-        }
-        if (!playing) return;
-        if (expected == null) {
-            if (adTestActive) stopAdTest("Output stopped: no approved headphones");
-            else {
-                pauseAd();
-                showAdStatus("AD paused: no approved headphones");
-            }
-            return;
-        }
-        if (Build.VERSION.SDK_INT < 28) {
-            if (adTestActive) stopAdTest("Cannot verify actual route on Android below 9");
-            else {
-                pauseAd();
-                showAdStatus("Output requires Android 9+ for route verification");
-            }
-            return;
-        }
-        if (actual == null) {
-            // A playback timestamp does not establish that an output device is working.
-            if (!actualOutputVerified
-                    && SystemClock.elapsedRealtime() - routeVerificationStartedMs
-                            > ROUTE_TIMEOUT_MS) {
-                if (adTestActive)
-                    stopAdTest("No actual output device after 2.4s; Android route unresolved");
-                else {
-                    pauseAd();
-                    showAdStatus("AD muted: Android reports no output route");
-                }
-            } else showAdStatus("AD muted until Android confirms the headphone output");
-            return;
-        }
-        if (!HeadphoneOutputs.isPersonal(actual.getType())) {
-            String reason = "Actual media route " + deviceName(actual) + " is not headphones";
-            if (adTestActive) stopAdTest("Output stopped: " + reason);
-            else {
-                pauseAd();
-                showAdStatus("AD muted: " + reason);
-            }
-            return;
-        }
-        if (!actualOutputVerified) {
-            adPlayer.setVolume(1f, 1f);
-            actualOutputVerified = true;
-        }
-        showRoute(actual);
-        if (level == 0)
-            showAdStatus("Headphones verified, but media volume is zero. Raise the media volume.");
-        else if (adTestActive)
-            showAdStatus("AD test playing · verified output: " + deviceName(actual));
-        else if (listening && adPrimed)
-            showAdStatus("Playing · verified output: " + deviceName(actual));
+        // While listening, the session decides the subtitle. When it stops, the box is cleared;
+        // after that, a preview from the diagnostics stays until listening starts again.
+        boolean listening = session.isListening();
+        if (listening) showCue(session.currentCue());
+        else if (wasListening) showCue("");
+        wasListening = listening;
+        metricsView.setText(session.metricsText());
+        outputDiagnosticsView.setText(session.outputDiagnosticsText());
+        adStatusView.setText(session.adStatusText());
+        adProgressView.setText(session.adProgressText());
+        testAdButton.setText(
+                session.isAdTestActive() ? "Stop AD test" : "Test AD audio (10 seconds)");
     }
 
     private final Runnable ticker =
             new Runnable() {
                 @Override
                 public void run() {
-                    if (listening && clock != null) {
-                        double now = SystemClock.elapsedRealtimeNanos() / 1e9;
-                        SyncClock.State state;
-                        double film;
-                        int lockGeneration;
-                        double confirmedAge;
-                        double clockRate, remainingSlew;
-                        SyncClock.Correction correction;
-                        synchronized (clockGuard) {
-                            state = clock.state(now);
-                            film = clock.estimate(now);
-                            lockGeneration = clock.lockGeneration();
-                            confirmedAge = clock.confirmedAge(now);
-                            clockRate = clock.playbackRate(now);
-                            remainingSlew = clock.slewRemaining(now);
-                            correction = clock.lastAction();
-                        }
-                        // A confirmed jump must reposition AD and SDH together. Only the new
-                        // acoustic confirmation is allowed to change the shared film anchor.
-                        if (lockGeneration > 0
-                                && observedLockGeneration > 0
-                                && lockGeneration != observedLockGeneration) adPrimed = false;
-                        observedLockGeneration = lockGeneration;
-                        if (state == SyncClock.State.SEARCHING
-                                || state == SyncClock.State.VERIFYING)
-                            timeView.setText(formatTime(Double.NaN));
-                        else timeView.setText(formatTime(film));
-                        CinemaUi.Tone tone;
-                        int message;
-                        switch (state) {
-                            case LOCKED:
-                                tone = CinemaUi.Tone.OK;
-                                message = R.string.status_synchronized;
-                                break;
-                            case HOLDOVER:
-                                tone = CinemaUi.Tone.WARNING;
-                                message = R.string.status_holdover;
-                                break;
-                            case SEEK_CANDIDATE:
-                                tone = CinemaUi.Tone.WARNING;
-                                message = R.string.status_checking_jump;
-                                break;
-                            case VERIFYING:
-                                tone = CinemaUi.Tone.ACTIVE;
-                                message = R.string.status_verifying;
-                                break;
-                            default:
-                                tone = CinemaUi.Tone.ACTIVE;
-                                message = R.string.status_listening;
-                                break;
-                        }
-                        String description = getString(message);
-                        if (!description.equals(lastStatus)) {
-                            setStatus(description, tone);
-                            lastStatus = description;
-                        }
-                        // Confirm a new lock with a short vibration, but not the return from a
-                        // checked jump.
-                        if (state == SyncClock.State.LOCKED
-                                && lastSyncState != null
-                                && lastSyncState != SyncClock.State.LOCKED
-                                && lastSyncState != SyncClock.State.SEEK_CANDIDATE) vibrateOnLock();
-                        lastSyncState = state;
-                        String diagnostic = latestDetails;
-                        if (Double.isFinite(confirmedAge) && state != SyncClock.State.LOCKED)
-                            diagnostic +=
-                                    String.format(
-                                            Locale.US,
-                                            "\nLast verified soundtrack match: %.0f seconds ago",
-                                            confirmedAge);
-                        if (adPlayer != null && adPrepared && Double.isFinite(film)) {
-                            double diff =
-                                    adPlayer.getCurrentPosition() / 1000.0
-                                            - (film + offsetSeconds());
-                            diagnostic +=
-                                    String.format(
-                                            Locale.US,
-                                            "\nAD − estimated film: %+.2f s (uncalibrated)",
-                                            diff);
-                        }
-                        diagnostic +=
-                                String.format(
-                                        Locale.US,
-                                        "\nClock correction: %s · remaining %+.3f s · rate %.4fx",
-                                        correction,
-                                        remainingSlew,
-                                        clockRate);
-                        metricsView.setText(diagnostic);
-                        updateAd(state, film);
-                        applyClockPlaybackRate(clockRate);
-                        renderSubtitles(state, film);
-                    }
-                    inspectPlaybackRoute();
-                    if (adProgressView != null) {
-                        if (adPlayer != null && adPrepared) {
-                            try {
-                                adProgressView.setText(
-                                        "AD position "
-                                                + formatTime(adPlayer.getCurrentPosition() / 1000.0)
-                                                + " / "
-                                                + formatTime(adPlayer.getDuration() / 1000.0)
-                                                + (adPlayer.isPlaying()
-                                                        ? " · playing"
-                                                        : " · paused"));
-                            } catch (Exception e) {
-                                adProgressView.setText("AD playback position unavailable");
-                            }
-                        } else adProgressView.setText("AD playback position: --");
-                    }
+                    render();
                     handler.postDelayed(this, 250);
                 }
             };
-
-    private void stopListening() {
-        listening = false;
-        sessionGeneration++;
-        stopService(new Intent(this, SessionForegroundService.class));
-        handler.removeCallbacks(analyzeTick);
-        if (adPlayer != null) pauseAd();
-        lastSyncState = null;
-        setStatus(getString(R.string.status_stopped), CinemaUi.Tone.NEUTRAL);
-        timeView.setText(formatTime(Double.NaN));
-        lastCueDisplayed = null;
-        renderSubtitles(SyncClock.State.SEARCHING, Double.NaN);
-    }
-
-    /** Film time with milliseconds, or dashes before the film is recognized. */
-    private static String formatTime(double seconds) {
-        if (!Double.isFinite(seconds) || seconds < 0) return "--:--:--.---";
-        long ms = Math.round(seconds * 1000);
-        return String.format(
-                Locale.US,
-                "%02d:%02d:%02d.%03d",
-                ms / 3600000,
-                (ms / 60000) % 60,
-                (ms / 1000) % 60,
-                ms % 1000);
-    }
 
     private void exportLog() {
         Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
@@ -1648,35 +711,37 @@ public final class MainActivity extends Activity {
         if (saved != subtitleSizeSp) {
             subtitleSizeSp = saved;
             applyFullscreenSize();
-            subtitleControls.setValues(subtitleShift.totalMs(), subtitleSizeSp);
+            subtitleControls.setValues(
+                    subtitleShift == null ? 0 : subtitleShift.totalMs(), subtitleSizeSp);
         }
         int mode =
                 CinemaPreferences.get(this)
                                 .getBoolean(CinemaPreferences.SUBTITLE_ANNOUNCEMENTS, false)
                         ? View.ACCESSIBILITY_LIVE_REGION_POLITE
                         : View.ACCESSIBILITY_LIVE_REGION_NONE;
-        if (subtitleView != null) subtitleView.setAccessibilityLiveRegion(mode);
-        if (fullscreenSubtitleView != null) fullscreenSubtitleView.setAccessibilityLiveRegion(mode);
+        subtitleView.setAccessibilityLiveRegion(mode);
+        fullscreenSubtitleView.setAccessibilityLiveRegion(mode);
     }
 
     @Override
     protected void onPause() {
         super.onPause();
         foreground = false;
-        // Preserve the confirmed film clock, microphone and AD while the screen is off.
-        // The foreground service keeps the process eligible for active microphone work.
+        // The session keeps the film clock, microphone, and AD running while the screen is off.
     }
 
     @Override
     protected void onDestroy() {
-        stopListening();
         unregisterReceiver(stopReceiver);
-        if (adTestActive) stopAdTest("Activity closed");
-        AudioManager manager = (AudioManager) getSystemService(AUDIO_SERVICE);
-        manager.unregisterAudioDeviceCallback(devicesCallback);
         handler.removeCallbacks(ticker);
-        handler.removeCallbacks(analyzeTick);
-        closeAd();
+        if (session != null) session.detach(host);
+        // Leaving the player ends the screening. When Android destroys the screen on its own, the
+        // session carries on, and reopening the player picks it up again.
+        if (isFinishing() && service != null && session != null && service.session() == session)
+            service.endSession();
+        session = null;
+        if (bound) unbindService(connection);
+        bound = false;
         background.shutdownNow();
         super.onDestroy();
     }

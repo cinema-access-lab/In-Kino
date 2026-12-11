@@ -55,8 +55,8 @@ publishing, catalogue, download with SHA-256 verification, matching, holdover, a
 playback.
 
 It is not ready for audiences yet. It has not been tested in real auditoriums or with
-TalkBack users, the server has a single shared publisher token, and the Android playback
-session still lives in an Activity rather than a service. [ROADMAP.md](ROADMAP.md) lists what
+TalkBack users, the server has a single shared publisher token, and a playback session
+doesn't survive Android killing the app's process. [ROADMAP.md](ROADMAP.md) lists what
 comes next, and [SECURITY.md](SECURITY.md) explains why the server must not be exposed to
 the internet yet.
 
