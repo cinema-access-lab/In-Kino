@@ -11,10 +11,16 @@ screening. The main work ahead is an open, self-hostable catalogue and library f
 existing tracks: documenting them, keeping them safe, recording who may use them for what,
 and delivering them to audiences where the rights allow.
 
+The library is meant to be federated. Archives, distributors, festivals, and producers
+should be able to run their own catalogues and keep control of their files and rights, while
+the app presents them as one library. No single server or organization has to hold
+everything.
+
 The Android app, the desktop publisher, and the fingerprint engine are the working proof of
-concept and the reference clients for that library. They need maintenance and real-world
-testing, but a new synchronization method is not the goal. Neither is producing AD or SDH,
-or distributing the films themselves.
+concept and the reference clients for that library. An iOS client is planned on the same
+formats. They need maintenance and real-world testing, but apart from markers for silent
+films, a new synchronization method is not the goal. Neither is producing AD or SDH, or
+distributing the films themselves.
 
 ## Current state
 
@@ -46,6 +52,32 @@ The library is the core of the next phase.
 - Search by film, contributor, language, access service, and availability.
 - Bulk import and export, deduplication, a correction workflow, and an open, documented
   schema with controlled vocabularies.
+
+## Federated hosting
+
+Each institution publishes its own catalogue under its own rules; the app combines them.
+The building blocks exist already: catalogues can be plain static files, as the demo on
+GitHub Pages shows, and every file carries a SHA-256 checksum.
+
+- Several catalogues in the app at once, merged into one search. For now, the app reads one
+  catalogue at a time.
+- Package manifests with stable film and version identifiers, file checksums, format and
+  rights information, and a list of authorized download locations.
+- Signed catalogue records: each publisher signs its records, so a mirror or an aggregating
+  index cannot change them unnoticed. Only the publisher or a delegate can change
+  permissions, withdraw a track, or release a new version.
+- Downloads from any authorized location, trusted because the file matches the checksum in a
+  signed record, not because of where it comes from. This replaces the app's current rule
+  that files must come from the catalogue's own server.
+- A versioned catalogue feed that every server can publish, with static catalogues as the
+  simplest way to take part.
+- Shared hosting for producers and smaller institutions that don't want to run a server.
+- Later, a shared index across trusted catalogues, so users don't need to know which archive
+  holds a film.
+- Federation over ordinary HTTPS rather than peer-to-peer: each institution stays
+  accountable for what it publishes, and access rules and withdrawals remain enforceable.
+  Removing a record cannot revoke copies already downloaded, so rights-sensitive tracks need
+  explicit download policies.
 
 ## Preservation
 
@@ -102,6 +134,24 @@ The library is the core of the next phase.
 - A UI-only move to Jetpack Compose is worth evaluating if it brings a measurable benefit.
   The synchronization engine stays in Java.
 
+## iOS app
+
+A native iPhone client on the same open formats, catalogues, and server, with VoiceOver
+from the start. Nothing on the server or catalogue side needs to change.
+
+- A Swift port of the fingerprint extractor, matcher, film clock, and subtitle parser, using
+  Apple's Accelerate framework for the FFT.
+- Shared test files (audio excerpts with their expected landmarks and matches) that the
+  Python, Java, and Swift implementations must all reproduce exactly. Android benefits too.
+- Microphone and headphones at the same time: keep the iPhone's built-in microphone
+  listening while AD plays in stereo over Bluetooth, without the headphones falling back to
+  their low-quality headset mode or their own microphone. This is the main technical risk,
+  so it is tested first, on several iPhones and headphone models.
+- AD speed correction with pitch kept, listening in the background while AD plays, and
+  routing to hearing aids.
+- VoiceOver as a release gate for every screen, as TalkBack is on Android.
+- Test builds through TestFlight, then the App Store.
+
 ## Synchronization
 
 - Faster initial lock than the current two 8-second analysis windows, without more false
@@ -133,8 +183,8 @@ audio.
 
 ## Testing and user involvement
 
-- A device matrix covering several manufacturers, Android versions, and price ranges, with
-  Bluetooth, wired, and USB-C output. Keep a test report for each device and build,
+- A device matrix covering several manufacturers, Android versions, and price ranges, and
+  iPhones once the iOS app exists, with Bluetooth, wired, and USB-C output. Keep a test report for each device and build,
   based on the [device testing checklist](docs/device-testing.md).
 - Measure time to first lock, false locks, recovery after jumps and dropouts, sync error,
   and audible AD latency, including long sessions.
@@ -160,7 +210,6 @@ audio.
 
 ## Later
 
-- An iOS client with VoiceOver support.
 - Sign-language tracks and other access services.
 
 ## Guardrails
