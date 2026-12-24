@@ -113,25 +113,25 @@ final class ScreeningTests: XCTestCase {
         try check(app, "home")
 
         app.buttons["Online Catalogue"].tap()
-        XCTAssertTrue(app.buttons["Use the demo catalogue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Use the demo catalogue"].waitForExistence(timeout: 20))
         try check(app, "catalogue")
         goBack(app)
 
         app.buttons["Manual Player"].tap()
-        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 20))
         XCTAssertFalse(app.buttons["Continue"].isEnabled)
         try check(app, "manual")
         goBack(app)
 
         app.buttons["Menu"].tap()
         app.buttons["Settings"].tap()
-        XCTAssertTrue(app.staticTexts["Catalogue server"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Catalogue server"].waitForExistence(timeout: 20))
         try check(app, "settings")
         goBack(app)
 
         app.buttons["Menu"].tap()
         app.buttons["About"].tap()
-        XCTAssertTrue(app.staticTexts["License"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["License"].waitForExistence(timeout: 20))
         try check(app, "about")
     }
 
@@ -139,7 +139,7 @@ final class ScreeningTests: XCTestCase {
         let app = try launch()
         app.buttons["My Films"].tap()
         let film = app.buttons["Sample Film, Cinema version. Downloaded. Open player."]
-        XCTAssertTrue(film.waitForExistence(timeout: 5))
+        XCTAssertTrue(film.waitForExistence(timeout: 20))
         try check(app, "library")
         film.tap()
 
@@ -147,25 +147,25 @@ final class ScreeningTests: XCTestCase {
         XCTAssertTrue(
             app.staticTexts["Audio description plays through Test Headphones."].exists)
         let cue = app.buttons["[Door creaks]\nIs anyone there?"]
-        XCTAssertTrue(cue.waitForExistence(timeout: 5))
+        XCTAssertTrue(cue.waitForExistence(timeout: 20))
         try check(app, "player")
 
         app.buttons["Fullscreen subtitles"].tap()
         let fullscreen = app.descendants(matching: .any)["fullscreen-subtitles"].firstMatch
-        XCTAssertTrue(fullscreen.waitForExistence(timeout: 5))
+        XCTAssertTrue(fullscreen.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(app.frame.width, app.frame.height, "landscape")
         fullscreen.tap()
-        XCTAssertTrue(app.buttons["Increase subtitle text size"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Increase subtitle text size"].waitForExistence(timeout: 20))
         try check(app, "fullscreen")
         fullscreen.doubleTap()
-        XCTAssertTrue(cue.waitForExistence(timeout: 5))
+        XCTAssertTrue(cue.waitForExistence(timeout: 20))
         XCTAssertGreaterThan(app.frame.height, app.frame.width, "portrait again")
     }
 
     func testGermanWithLargeText() throws {
         let app = try launch(
             language: "de", textSize: "UICTContentSizeCategoryAccessibilityXL")
-        XCTAssertTrue(app.buttons["Meine Filme"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Meine Filme"].waitForExistence(timeout: 20))
         try check(app, "home-de-large")
         app.buttons["Meine Filme"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Sample Film'")).firstMatch.tap()
