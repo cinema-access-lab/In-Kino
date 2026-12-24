@@ -78,6 +78,8 @@ public final class MainActivity extends Activity {
     private PlaybackSession session;
     private boolean bound;
     private boolean foreground = true;
+    // Listening was asked for while this screen was paused; onResume starts it.
+    private boolean startWhenVisible = false;
 
     private TextView subtitleView, fullscreenSubtitleView;
     private TextView headingView;
@@ -124,6 +126,7 @@ public final class MainActivity extends Activity {
                 public void onReadyToListen() {
                     // Opening the player means watching now: start listening.
                     if (foreground) startListeningWithPermission();
+                    else startWhenVisible = true;
                 }
 
                 @Override
@@ -650,8 +653,13 @@ public final class MainActivity extends Activity {
         super.onRequestPermissionsResult(code, permissions, grants);
         if (code != MIC_PERMISSION) return;
         if (grants.length > 0 && grants[0] == PackageManager.PERMISSION_GRANTED) {
-            if (session != null && foreground) session.startListening();
-        } else setStatus(getString(R.string.mic_permission_required), CinemaUi.Tone.ERROR);
+            // Android delivers this result while the screen is still paused, before onResume.
+            if (foreground) startListeningWithPermission();
+            else startWhenVisible = true;
+        } else if (session != null) {
+            // The session holds the status; one set only on the screen is overwritten by render().
+            session.setStatus(getString(R.string.mic_permission_required), CinemaUi.Tone.ERROR);
+        }
     }
 
     /** Copies the session's state onto the screen. */
@@ -721,6 +729,10 @@ public final class MainActivity extends Activity {
                         : View.ACCESSIBILITY_LIVE_REGION_NONE;
         subtitleView.setAccessibilityLiveRegion(mode);
         fullscreenSubtitleView.setAccessibilityLiveRegion(mode);
+        if (startWhenVisible && session != null && session.hasFingerprint()) {
+            startWhenVisible = false;
+            startListeningWithPermission();
+        }
     }
 
     @Override
@@ -734,10 +746,12 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         unregisterReceiver(stopReceiver);
         handler.removeCallbacks(ticker);
-        if (session != null) session.detach(host);
         // Leaving the player ends the screening. When Android destroys the screen on its own, the
-        // session carries on, and reopening the player picks it up again.
-        if (isFinishing() && service != null && session != null && service.session() == session)
+        // session carries on, and reopening the player picks it up again. Android may destroy a
+        // closed screen only after the same film was opened again: the session then belongs to the
+        // new screen and must not end.
+        boolean ownsSession = session != null && session.detach(host);
+        if (isFinishing() && ownsSession && service != null && service.session() == session)
             service.endSession();
         session = null;
         if (bound) unbindService(connection);

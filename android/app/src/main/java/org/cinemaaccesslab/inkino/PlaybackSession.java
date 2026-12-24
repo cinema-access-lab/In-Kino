@@ -186,8 +186,11 @@ final class PlaybackSession {
         this.host = host;
     }
 
-    void detach(Host host) {
-        if (this.host == host) this.host = null;
+    /** Returns false when another player screen has taken over the session in the meantime. */
+    boolean detach(Host host) {
+        if (this.host != host) return false;
+        this.host = null;
+        return true;
     }
 
     private void message(String text) {
@@ -423,7 +426,7 @@ final class PlaybackSession {
 
     // ---- What the player shows ----
 
-    private void setStatus(String text, CinemaUi.Tone tone) {
+    void setStatus(String text, CinemaUi.Tone tone) {
         statusText = text;
         statusTone = tone;
     }

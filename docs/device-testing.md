@@ -66,7 +66,12 @@ need a real phone. Record the device model, Android version, and headphones for 
    recreated, but AD and subtitles carry on.
 7. Swipe the app away from the recent apps during a film. The microphone, AD, and
    notification stop.
-8. Known limitation: if Android kills the process, the session does not resume.
+8. Close the player with Back and open the same film again straight away. It listens or stays
+   synchronized, and doesn't stop a moment later.
+9. Clear the app's data or reinstall it, open a film, and grant the microphone permission. The
+   player starts listening without being reopened. Refusing it instead leaves a message that the
+   permission is needed.
+10. Known limitation: if Android kills the process, the session does not resume.
 
 ## Catalogue and offline library
 
