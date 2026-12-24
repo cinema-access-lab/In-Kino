@@ -114,9 +114,9 @@ GitHub Pages shows, and every file carries a SHA-256 checksum.
 
 ## Android app
 
-- Move microphone capture, matching, the film clock, and AD playback out of `MainActivity`
-  into a foreground service, so a session survives screen-off, the Activity being destroyed,
-  and process death.
+- Resume a session after process death, if Android's limits on microphone foreground
+  services allow it. Today the session survives screen-off and the player screen being
+  destroyed, but not the process being killed.
 - TalkBack as a release gate for every screen, not just playback: focus order, announcements
   that don't talk over the AD, large targets, scalable text, and accessible download errors.
 - Library downloads with space estimates, resume, and updates, plus clear handling of

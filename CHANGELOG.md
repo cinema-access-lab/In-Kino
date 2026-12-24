@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+Android app:
+
+- A film keeps playing when Android closes the player screen in the background, for example
+  to save memory or after a change of font size or theme. Reopening the player, from the
+  notification or the recent apps, shows the running session. Closing the player, Stop in
+  the notification, or swiping the app away from the recent apps still ends it.
+- Fixed: the player didn't start listening after the microphone permission was granted for the
+  first time, or when the film finished loading while the player was in the background.
+
 Build:
 
 - Gradle 9.9.3 and the Android Gradle Plugin 9.5.3, up from Gradle 8.13 and 8.13.2. The

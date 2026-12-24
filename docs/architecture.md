@@ -85,6 +85,10 @@ explains how to test it safely.
   LE audio, and hearing aids (`HeadphoneOutputs.java`). It starts muted and becomes audible
   once Android confirms it is really playing there. Android can't tell Bluetooth headphones
   from Bluetooth speakers, so the player shows the device's name instead.
-- A foreground service keeps matching running with the screen off, but the session itself
-  still lives in `MainActivity`. It does not survive the Activity being destroyed or the
-  process being killed.
+- The session (microphone, matching, film clock, AD player, and current subtitle) lives in
+  `PlaybackSession`, owned by `SessionForegroundService`. The player screen only shows it, so
+  the session keeps running with the screen off and when Android destroys the player screen;
+  reopening the player picks it up again. Closing the player, Stop in the notification, or
+  removing the app from the recent apps ends it. It does not survive the process being
+  killed: Android does not allow a microphone foreground service to restart from the
+  background.
