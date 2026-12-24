@@ -1,0 +1,4 @@
+excerpt,sample_rate,matched,start_seconds,best_votes,second_votes,usable
+excerpt-37s-44100,44100,true,37.059048,64,3,102
+excerpt-12s-11025,11025,true,11.981497,50,3,89
+other-film-11025,11025,false,,2,2,42
