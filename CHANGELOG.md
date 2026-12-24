@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+iPhone app:
+
+- A first version of the app for iPhones with iOS 17 or later, with the same screens and
+  features as the Android app. It has only been tested in the simulator, not on an iPhone; see
+  `docs/ios.md`.
+
+Tests:
+
+- The Python, Java, and Swift fingerprint code is checked against the same files in
+  `shared/testdata`.
+
 Build:
 
 - Gradle 9.9.3 and the Android Gradle Plugin 9.5.3, up from Gradle 8.13 and 8.13.2. The

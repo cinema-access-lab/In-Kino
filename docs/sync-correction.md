@@ -1,6 +1,6 @@
 # Synchronization correction policy
 
-The film clock (`core/SyncClock.java`) takes positions from the fingerprint matcher and keeps
+The film clock (`core/SyncClock.java`, and `SyncClock.swift` on the iPhone) takes positions from the fingerprint matcher and keeps
 AD and SDH on a single shared timeline. Any future position source, such as the inaudible
 markers planned for silent films, would feed the same clock.
 

@@ -1,0 +1,4 @@
+// The version from the repository's VERSION file, and the build number derived from it (major ×
+// 10000 + minor × 100 + patch), as in the Android app. CI checks that they match.
+MARKETING_VERSION = 0.8.1
+CURRENT_PROJECT_VERSION = 801

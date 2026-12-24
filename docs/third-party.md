@@ -14,6 +14,11 @@ The app has no third-party runtime libraries. It uses only the Android platform 
 | Gradle and the Gradle wrapper (included in `android/`) | Building the app | Apache 2.0 |
 | JUnit 4.13.2 (with Hamcrest) | Unit tests only; not part of the app | EPL 1.0 (Hamcrest: BSD 3-Clause) |
 
+## iPhone app
+
+The app has no third-party libraries. It uses only Apple's frameworks, and is built and tested
+with Xcode (Xcode and Apple SDKs Agreement).
+
 ## Server and desktop publisher
 
 These are installed by users with `pip`, not shipped with the project.
