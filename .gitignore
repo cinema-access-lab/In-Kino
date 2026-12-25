@@ -46,3 +46,10 @@ Thumbs.db
 
 # Demo source downloads
 demo/elephants-dream/.cache/
+
+# Xcode and Swift generated artifacts
+ios/**/.build/
+ios/**/.swiftpm/
+ios/build/
+ios/Config/Local.xcconfig
+xcuserdata/

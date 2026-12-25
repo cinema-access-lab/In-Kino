@@ -1,0 +1,9 @@
+// Installing on an iPhone needs an Apple developer team. Put yours into Config/Local.xcconfig,
+// which Git ignores:
+//
+//   DEVELOPMENT_TEAM = ABCDE12345
+//
+// A free Apple account may also need its own PRODUCT_BUNDLE_IDENTIFIER there.
+#include "Version.xcconfig"
+PRODUCT_BUNDLE_IDENTIFIER = org.cinemaaccesslab.inkino
+#include? "Local.xcconfig"

@@ -1,0 +1,95 @@
+name: iPhone app
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ios/**
+      - shared/testdata/**
+      - VERSION
+      - .github/workflows/ios.yml
+  pull_request:
+    paths:
+      - ios/**
+      - shared/testdata/**
+      - VERSION
+      - .github/workflows/ios.yml
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Intel Macs where possible: GitHub's Apple silicon runners are often busy for a long time.
+  core:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Version matches VERSION
+        run: |
+          IFS=. read -r major minor patch < VERSION
+          grep -qx "MARKETING_VERSION = $major.$minor.$patch" ios/Config/Version.xcconfig
+          grep -qx "CURRENT_PROJECT_VERSION = $((major * 10000 + minor * 100 + patch))" \
+            ios/Config/Version.xcconfig
+      - name: Core tests
+        run: swift test --package-path ios/InKinoCore
+      - name: Check Swift formatting
+        if: always()
+        run: |
+          xcrun swift-format format --in-place --recursive ios
+          git diff --exit-code -- ios
+
+  app:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build for a real iPhone, unsigned
+        run: >-
+          xcodebuild build -project ios/InKino.xcodeproj -scheme InKino -configuration Release
+          -destination 'generic/platform=iOS' -derivedDataPath build/ios -quiet
+          CODE_SIGNING_ALLOWED=NO
+      # A debug build, because only those show which microphone and output are in use.
+      - name: Package an unsigned debug build for testers
+        run: |
+          xcodebuild build -project ios/InKino.xcodeproj -scheme InKino -configuration Debug \
+            -destination 'generic/platform=iOS' -derivedDataPath build/ios -quiet \
+            CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO
+          mkdir Payload
+          cp -R build/ios/Build/Products/Debug-iphoneos/InKino.app Payload/
+          zip -qry in-kino-unsigned.ipa Payload
+      - name: Upload the unsigned app
+        uses: actions/upload-artifact@v7
+        with:
+          name: in-kino-iphone-unsigned
+          path: in-kino-unsigned.ipa
+          if-no-files-found: error
+
+  simulator:
+    # The simulator is too slow for the app's own tests on GitHub's Intel Macs.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Test in the simulator
+        run: |
+          DEVICE="$(xcrun simctl list devices available -j | jq -r '
+            [.devices | to_entries[] | select(.key | contains("iOS")) | .value[]
+             | select(.name | startswith("iPhone"))] | last | .udid')"
+          xcodebuild test -project ios/InKino.xcodeproj -scheme InKino \
+            -destination "id=$DEVICE" -derivedDataPath build/ios \
+            -resultBundlePath build/ios-tests.xcresult
+      - name: Export screenshots
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/ios-tests.xcresult \
+            --output-path build/ios-screenshots
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-tests
+          path: |
+            build/ios-tests.xcresult
+            build/ios-screenshots

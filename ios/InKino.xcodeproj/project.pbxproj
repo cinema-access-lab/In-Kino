@@ -1,0 +1,485 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		4CAF14DF15B0D60135D08B35 /* InKinoCore in Frameworks */ = {isa = PBXBuildFile; productRef = 1AEB3285764945C78CBBF67B /* InKinoCore */; };
+		9220FA6B1A3D84BA9771D851 /* InKinoCore in Frameworks */ = {isa = PBXBuildFile; productRef = E6AF94901447E9D6E186E98C /* InKinoCore */; };
+		7FD79D11937BA7850A712884 /* InKinoTestSupport in Frameworks */ = {isa = PBXBuildFile; productRef = 05D446F65A51BEC70E86D73C /* InKinoTestSupport */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		77C3E709D7B3B4E643800387 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 904FA725F2F703325F684EB1;
+			remoteInfo = InKino;
+		};
+		4B4475C8BB8FC7B00E6B0128 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 904FA725F2F703325F684EB1;
+			remoteInfo = InKino;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		48213220E3BC83A938C417C6 /* InKino.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InKino.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		14A89DE2B3213B340D8D8A26 /* InKinoTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = InKinoTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C099FFE40EE762F0E8BB1C0 /* InKinoUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = InKinoUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2CE57483D3426ADB2DAA5718 /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		2AF72F100C356273D46284F6 /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
+		51570F093954B65F706F7C19 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info.plist"; sourceTree = "<group>"; };
+		1FD6EEA3B64CE25891DFE376 /* Info-Debug.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "Info-Debug.plist"; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		0EB39605F989881C6AD4EE34 /* InKino */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = InKino;
+			sourceTree = "<group>";
+		};
+		48227FF2175D2DC83B8D4CC6 /* InKinoTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = InKinoTests;
+			sourceTree = "<group>";
+		};
+		055CD4F147C8F131C8C6F1B1 /* InKinoUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = InKinoUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		BB10ABAF0FA5C8CD52EA7CAC /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4CAF14DF15B0D60135D08B35 /* InKinoCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		3D138E5BF1CDD7109C71A0EE /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		2179B593FDB0B131CC2C31F3 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				9220FA6B1A3D84BA9771D851 /* InKinoCore in Frameworks */,
+				7FD79D11937BA7850A712884 /* InKinoTestSupport in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		63A9F0EA7BB98050796B649E /* Root */ = {
+			isa = PBXGroup;
+			children = (
+				0EB39605F989881C6AD4EE34 /* InKino */,
+				48227FF2175D2DC83B8D4CC6 /* InKinoTests */,
+				055CD4F147C8F131C8C6F1B1 /* InKinoUITests */,
+				2245023265AE4CF87D02C8B6 /* Config */,
+				86024CAD1E83101D97359D73 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		2245023265AE4CF87D02C8B6 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				2CE57483D3426ADB2DAA5718 /* Signing.xcconfig */,
+				2AF72F100C356273D46284F6 /* Version.xcconfig */,
+				51570F093954B65F706F7C19 /* Info.plist */,
+				1FD6EEA3B64CE25891DFE376 /* Info-Debug.plist */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		86024CAD1E83101D97359D73 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				48213220E3BC83A938C417C6 /* InKino.app */,
+				14A89DE2B3213B340D8D8A26 /* InKinoTests.xctest */,
+				4C099FFE40EE762F0E8BB1C0 /* InKinoUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		904FA725F2F703325F684EB1 /* InKino */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 8BC397907E5ABC1328837C2A /* Build configuration list for InKino */;
+			buildPhases = (
+				8B189AEBE084C2F6E97C88E2 /* Sources */,
+				BB10ABAF0FA5C8CD52EA7CAC /* Frameworks */,
+				0A3B7BECD6C6C39C2B1FA422 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0EB39605F989881C6AD4EE34 /* InKino */,
+			);
+			name = InKino;
+			packageProductDependencies = (
+				1AEB3285764945C78CBBF67B /* InKinoCore */,
+			);
+			productName = InKino;
+			productReference = 48213220E3BC83A938C417C6 /* InKino.app */;
+			productType = "com.apple.product-type.application";
+		};
+		CC0B0AA3AEEF67B9FADD4BC2 /* InKinoTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B9A193832046A2B3B5941742 /* Build configuration list for InKinoTests */;
+			buildPhases = (
+				17E97BEBC9B5A83D18AA764B /* Sources */,
+				3D138E5BF1CDD7109C71A0EE /* Frameworks */,
+				B3085C62684851B70AB8369B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				03D74613229B216443380A56 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				48227FF2175D2DC83B8D4CC6 /* InKinoTests */,
+			);
+			name = InKinoTests;
+			packageProductDependencies = (
+			);
+			productName = InKinoTests;
+			productReference = 14A89DE2B3213B340D8D8A26 /* InKinoTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		17FBF10F992FC46784222C59 /* InKinoUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 16D497D2AE5759B41E152D87 /* Build configuration list for InKinoUITests */;
+			buildPhases = (
+				CC90A904E3E76A089BE3E392 /* Sources */,
+				2179B593FDB0B131CC2C31F3 /* Frameworks */,
+				9439613F408DB916B4A07335 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				01D88B0C8079865BF5B1942F /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				055CD4F147C8F131C8C6F1B1 /* InKinoUITests */,
+			);
+			name = InKinoUITests;
+			packageProductDependencies = (
+				E6AF94901447E9D6E186E98C /* InKinoCore */,
+				05D446F65A51BEC70E86D73C /* InKinoTestSupport */,
+			);
+			productName = InKinoUITests;
+			productReference = 4C099FFE40EE762F0E8BB1C0 /* InKinoUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		46F86FAA6BBF9AC94A7E4595 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					CC0B0AA3AEEF67B9FADD4BC2 = { TestTargetID = 904FA725F2F703325F684EB1; };
+					17FBF10F992FC46784222C59 = { TestTargetID = 904FA725F2F703325F684EB1; };
+				};
+			};
+			buildConfigurationList = 2929D8BC0CA11EC77EAF5AA0 /* Build configuration list for project */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+				de,
+			);
+			mainGroup = 63A9F0EA7BB98050796B649E /* Root */;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				A46A1BCE0B67C45BEC8F435B /* InKinoCore */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 86024CAD1E83101D97359D73 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				904FA725F2F703325F684EB1 /* InKino */,
+				CC0B0AA3AEEF67B9FADD4BC2 /* InKinoTests */,
+				17FBF10F992FC46784222C59 /* InKinoUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0A3B7BECD6C6C39C2B1FA422 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B3085C62684851B70AB8369B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9439613F408DB916B4A07335 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		8B189AEBE084C2F6E97C88E2 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		17E97BEBC9B5A83D18AA764B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CC90A904E3E76A089BE3E392 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		03D74613229B216443380A56 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 904FA725F2F703325F684EB1 /* InKino */;
+			targetProxy = 77C3E709D7B3B4E643800387 /* PBXContainerItemProxy */;
+		};
+		01D88B0C8079865BF5B1942F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 904FA725F2F703325F684EB1 /* InKino */;
+			targetProxy = 4B4475C8BB8FC7B00E6B0128 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		C56CC46ABEE1CC7CE78EC10A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		E51B9D4598CBC018C0ADBEBD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		EEB5E2F281936A05E0DAB11E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2CE57483D3426ADB2DAA5718 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "Config/Info-Debug.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "In-Kino";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "In-Kino connects to a catalogue server on your network if you enter its address in Settings.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "In-Kino listens to the film to find the right moment for audio description and subtitles. The sound is analyzed on this iPhone and never stored or sent.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_NAME = InKino;
+			};
+			name = Debug;
+		};
+		008D82097E043F81BEFE4DBA /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 2CE57483D3426ADB2DAA5718 /* Signing.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Config/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "In-Kino";
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.entertainment";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "In-Kino connects to a catalogue server on your network if you enter its address in Settings.";
+				INFOPLIST_KEY_NSMicrophoneUsageDescription = "In-Kino listens to the film to find the right moment for audio description and subtitles. The sound is analyzed on this iPhone and never stored or sent.";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = "$(inherited) @executable_path/Frameworks";
+				PRODUCT_NAME = InKino;
+			};
+			name = Release;
+		};
+		C04F26561DE02AB87E7532C5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = org.cinemaaccesslab.inkino.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/InKino.app/InKino";
+			};
+			name = Debug;
+		};
+		9E3B0A6F2208841E44D34C02 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = org.cinemaaccesslab.inkino.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/InKino.app/InKino";
+			};
+			name = Release;
+		};
+		7029067630C98CD6F0ECF9EA /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = org.cinemaaccesslab.inkino.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = InKino;
+			};
+			name = Debug;
+		};
+		91BF72530ED694F35D74C11D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = org.cinemaaccesslab.inkino.uitests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				TEST_TARGET_NAME = InKino;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2929D8BC0CA11EC77EAF5AA0 /* Build configuration list for project */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C56CC46ABEE1CC7CE78EC10A /* Debug */,
+				E51B9D4598CBC018C0ADBEBD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		8BC397907E5ABC1328837C2A /* Build configuration list for InKino */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				EEB5E2F281936A05E0DAB11E /* Debug */,
+				008D82097E043F81BEFE4DBA /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B9A193832046A2B3B5941742 /* Build configuration list for InKinoTests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C04F26561DE02AB87E7532C5 /* Debug */,
+				9E3B0A6F2208841E44D34C02 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		16D497D2AE5759B41E152D87 /* Build configuration list for InKinoUITests */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7029067630C98CD6F0ECF9EA /* Debug */,
+				91BF72530ED694F35D74C11D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		A46A1BCE0B67C45BEC8F435B /* InKinoCore */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = InKinoCore;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		1AEB3285764945C78CBBF67B /* InKinoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A46A1BCE0B67C45BEC8F435B /* InKinoCore */;
+			productName = InKinoCore;
+		};
+		E6AF94901447E9D6E186E98C /* InKinoCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A46A1BCE0B67C45BEC8F435B /* InKinoCore */;
+			productName = InKinoCore;
+		};
+		05D446F65A51BEC70E86D73C /* InKinoTestSupport */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = A46A1BCE0B67C45BEC8F435B /* InKinoCore */;
+			productName = InKinoTestSupport;
+		};
+/* End XCSwiftPackageProductDependency section */
+
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595 /* Project object */;
+}

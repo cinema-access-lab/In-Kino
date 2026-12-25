@@ -1,5 +1,7 @@
 # Android theming
 
+The iPhone app uses the same palette and building blocks, in `ios/InKino/Theme/`.
+
 The look of the app is defined in one place,
 `android/app/src/main/java/org/cinemaaccesslab/inkino/ui/CinemaUi.java`. The audio engine in `core/`
 doesn't depend on it.

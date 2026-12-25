@@ -36,6 +36,9 @@ The JUnit tests in `android/app/src/test/` cover the parts that don't need a pho
 Audio routing, lifecycle, and accessibility need a real phone. The
 [device testing checklist](device-testing.md) covers them.
 
+`SharedTestDataTest` checks the fingerprint code against `shared/testdata`, like the Python and
+Swift tests do.
+
 ### Java formatting
 
 Java code follows [google-java-format](https://github.com/google/google-java-format) in AOSP
@@ -47,16 +50,25 @@ The tests need no audio files. They generate a deterministic soundtrack of tone 
 build checks the real thing: the app's Java matcher must find excerpts of Elephants Dream in
 the fingerprint the Python publisher made (`demo/elephants-dream/AppMatcherCheck.java`).
 
+## iPhone app
+
+See [the iPhone app](ios.md). CI builds and tests it on GitHub's macOS runners
+(`.github/workflows/ios.yml`), so changes can be checked without a Mac.
+
 ## Keeping formats in sync
 
-`.csref` and subtitle parsing exist in both Python (server validation) and Java (the app). If
-you change either side, update the other and the tests on both sides. The server is
+`.csref` and subtitle parsing exist in Python (server validation), Java (the Android app), and
+Swift (the iPhone app). The fingerprint code, the film clock, and the catalogue format exist more
+than once too. If you change one, update the others and their tests. The files in
+[`shared/testdata`](../shared/testdata/README.md) make sure that all three find the same
+landmarks. The server is
 deliberately [stricter than the app](package-validation.md).
 
 ## Versions and releases
 
 The `VERSION` file sets the version everywhere: the Android `versionName`, the
-`versionCode` (major × 10000 + minor × 100 + patch), and the server's `/health` response. To
+`versionCode` (major × 10000 + minor × 100 + patch), and the server's `/health` response. The iPhone app has its
+own copy in `ios/Config/Version.xcconfig`; CI checks that it matches. To
 release, change `VERSION` and add a matching `## x.y.z` section to `CHANGELOG.md`. CI fails
 if the changelog has no entry for the current version. Pushing a `v` tag publishes a signed
 APK, as described in [releasing the app](releasing.md).

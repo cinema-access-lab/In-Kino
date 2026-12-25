@@ -1,0 +1,40 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "NSMicrophoneUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In-Kino hört auf den Filmton, um Audiodeskription und Untertitel an der richtigen Stelle abzuspielen. Der Ton wird nur auf diesem iPhone ausgewertet und weder gespeichert noch gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In-Kino listens to the film to find the right moment for audio description and subtitles. The sound is analyzed on this iPhone and never stored or sent."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In-Kino verbindet sich mit einem Katalogserver in Ihrem Netzwerk, wenn Sie dessen Adresse in den Einstellungen eintragen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In-Kino connects to a catalogue server on your network if you enter its address in Settings."
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

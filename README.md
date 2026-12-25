@@ -41,6 +41,7 @@ Some details:
 | Directory | What it is |
 | --- | --- |
 | `android/` | Android app: film catalogue, offline library, acoustic matching, AD playback, and SDH display |
+| `ios/` | iPhone app with the same features, not yet tested on an iPhone |
 | `server/` | FastAPI catalogue and publishing API with an accessible web publisher |
 | `desktop-publisher/` | Tkinter GUI and CLI that fingerprint locally and upload only derived files |
 | `shared/` | Fingerprint generator, `.csref` exporter, and package validators shared by server and publisher |
@@ -104,6 +105,7 @@ More detail is in the [development guide](docs/development.md).
 - [Package validation rules](docs/package-validation.md)
 - [On-device test checklist](docs/device-testing.md)
 - [Android theming](docs/theming.md)
+- [iPhone app](docs/ios.md)
 - [Development](docs/development.md)
 - [Patents and prior art](docs/patents.md)
 - [Third-party software and licenses](docs/third-party.md)

@@ -16,11 +16,11 @@ should be able to run their own catalogues and keep control of their files and r
 the app presents them as one library. No single server or organization has to hold
 everything.
 
-The Android app, the desktop publisher, and the fingerprint engine are the working proof of
-concept and the reference clients for that library. An iOS client is planned on the same
-formats. They need maintenance and real-world testing, but apart from markers for silent
-films, a new synchronization method is not the goal. Neither is producing AD or SDH, or
-distributing the films themselves.
+The Android app, the desktop publisher, and the fingerprint engine are the working proof
+of concept and the reference clients for that library. An iOS client on the same formats
+exists but has not been tested on an iPhone yet. They need maintenance and real-world
+testing, but apart from markers for silent films, a new synchronization method is not
+the goal. Neither is producing AD or SDH, or distributing the films themselves.
 
 ## Current state
 
@@ -136,19 +136,15 @@ GitHub Pages shows, and every file carries a SHA-256 checksum.
 
 ## iOS app
 
-A native iPhone client on the same open formats, catalogues, and server, with VoiceOver
-from the start. Nothing on the server or catalogue side needs to change.
+A native iPhone client on the same open formats, catalogues, and server is in
+[`ios/`](docs/ios.md). It has been built and tested in the simulator only. What remains:
 
-- A Swift port of the fingerprint extractor, matcher, film clock, and subtitle parser, using
-  Apple's Accelerate framework for the FFT.
-- Shared test files (audio excerpts with their expected landmarks and matches) that the
-  Python, Java, and Swift implementations must all reproduce exactly. Android benefits too.
 - Microphone and headphones at the same time: keep the iPhone's built-in microphone
   listening while AD plays in stereo over Bluetooth, without the headphones falling back to
   their low-quality headset mode or their own microphone. This is the main technical risk,
   so it is tested first, on several iPhones and headphone models.
-- AD speed correction with pitch kept, listening in the background while AD plays, and
-  routing to hearing aids.
+- On real devices: AD speed correction with pitch kept, listening in the background
+  while AD plays, and routing to hearing aids.
 - VoiceOver as a release gate for every screen, as TalkBack is on Android.
 - Test builds through TestFlight, then the App Store.
 

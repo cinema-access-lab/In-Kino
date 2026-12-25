@@ -9,6 +9,7 @@ on:
     paths:
       - demo/**
       - shared/**
+      - ios/InKinoCore/Sources/**
       - .github/workflows/demo.yml
   workflow_dispatch:
     inputs:
@@ -61,11 +62,30 @@ jobs:
           name: demo-catalogue
           path: build/demo-site
           include-hidden-files: true
+      - name: Upload excerpts for the iPhone matcher
+        uses: actions/upload-artifact@v7
+        with:
+          name: demo-excerpts
+          path: build/demo-excerpts
+          retention-days: 1
       - name: Prepare Pages upload
         if: github.event_name == 'workflow_dispatch' && inputs.deploy
         uses: actions/upload-pages-artifact@v5
         with:
           path: build/demo-site
+
+  iphone-matcher:
+    needs: build
+    runs-on: macos-26-intel
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: demo-excerpts
+          path: build/demo-excerpts
+      - name: Check that the iPhone app's matcher finds the film
+        run: swift run --package-path ios/InKinoCore -c release inkino-match build/demo-excerpts
 
   deploy:
     if: github.event_name == 'workflow_dispatch' && inputs.deploy
