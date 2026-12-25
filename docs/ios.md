@@ -18,8 +18,8 @@ needs iOS 17 or later and has no third-party dependencies.
 | `ios/InKinoUITests/` | Walks through the app in the simulator, watches a generated film, and runs Apple's accessibility audit |
 
 `InKinoCore` parses catalogues behind the `CatalogFormat` protocol and stores each film with a
-list of tracks under `<publisher>/<version ID>`, so that a later package format can be added
-without moving existing downloads. The publisher is `unknown` for `in-kino.catalog.v1`.
+list of tracks under `<publisher>/<version ID>`. The publisher is `unknown`, because
+`in-kino.catalog.v1` doesn't name one.
 
 The texts in `Localizable.xcstrings` use the same keys as the Android app's `strings.xml`.
 

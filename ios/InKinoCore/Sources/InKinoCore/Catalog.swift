@@ -72,7 +72,7 @@ public enum CatalogError: LocalizedError, Equatable {
     }
 }
 
-/// Reads one catalogue format. Later formats get their own implementation.
+/// Reads a catalogue.
 public protocol CatalogFormat: Sendable {
     /// Where the catalogue is, below the server's address.
     var path: String { get }
